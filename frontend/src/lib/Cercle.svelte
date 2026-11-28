@@ -129,7 +129,7 @@
   /* Les autres familles s'effacent par leur couleur, pas par « opacity » : sur iPhone, un texte courbe rendu
      translucide est rogné à sa boîte, et les grandes boucles de la plume (le M, le n final) y perdaient un morceau. */
   .deplie .famille:not(.active):not(.panne):not(.faire) { fill: color-mix(in srgb, var(--or-sourd) 62%, var(--background)); }
-  .service { cursor: pointer; fill: var(--app); }
+  .service { cursor: pointer; fill: var(--app); pointer-events: bounding-box; }   /* 0.22.3 : tout le nom (et « en veille ») est cliquable, espaces compris */
   .service:hover { fill: var(--or-vif); }
   .service.inconnu { fill: var(--or-sourd); }
   .service.eteint { fill: var(--eteint); }      /* 0.17 : éteint = gris */

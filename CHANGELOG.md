@@ -1,8 +1,9 @@
 # Journal des versions
 
-## 0.22.2 — 29 novembre 2026 (« en veille » sur la ligne du nom)
+## 0.22.3 — 29 novembre 2026 (« en veille » sur la ligne du nom)
 
-- Signalé par Julien : sur la moitié basse de l'anneau (noms retournés), « en veille » s'écrivait au-dessus du nom, donc entre deux rangées, et semblait appartenir au voisin intérieur (« Plex en veille » alors que c'était Audiobookshelf). Il s'écrit maintenant sur la ligne du nom, juste après lui (`Cercle.svelte` : `enVeille`, `tspan.suffixe-veille`, largeur comptée dans la place de la tuile). Les autres phrases du conteneur (« démarrage… », « déjà à jour »…) restent au-dessus.
+- Signalé par Julien : sur la moitié basse de l'anneau (noms retournés), « en veille » s'écrivait au-dessus du nom, donc entre deux rangées, et semblait appartenir au voisin intérieur (« Plex en veille » alors que c'était Audiobookshelf). Il s'écrit maintenant sur la ligne du nom, juste après lui (`Cercle.svelte` : `enVeille`, `tspan.suffixe-veille`, largeur comptée dans la place de la tuile). Les autres phrases du conteneur (« démarrage… », « déjà à jour »…) restent au-dessus. Tout le nom est cliquable, espaces compris (`pointer-events: bounding-box`) : un clic entre « Séries » et « en veille » tombait sur l'anneau.
+- Numéro : une autre session a publié la 0.22.2 (réveil du PC) en parallèle ; ce changement devient la 0.22.3.
 - Tests : 238 du serveur, 59 d'écran (`test_022` cherche le suffixe sur la ligne du nom ; capture de l'anneau).
 
 ## 0.22.2 — 28 novembre 2026 (réveil du PC : adresse de diffusion en secret)
