@@ -847,8 +847,12 @@ def test_022_applis_en_veille(page):
     if famille(page, "Collecte").get_attribute("aria-expanded") != "true":
         famille(page, "Collecte").click()
     if page.ecran == "pc":
-        page.locator("text.phrase-service.conteneur", has_text="en veille").first.wait_for(timeout=15000)
-        page.locator("text.service", has_text=nom).click()
+        service = page.locator("text.service", has_text=nom)
+        service.locator("tspan.suffixe-veille", has_text="en veille").wait_for(timeout=15000)   # 0.22.2 : sur sa ligne
+        if os.environ.get("CAPTURES"):
+            time.sleep(1.5)                                          # les noms montent sur l'anneau
+            page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-veille-anneau-{page.ecran}.png")
+        service.click()
     else:
         tuile = page.locator(".dessous").get_by_role("button", name=re.compile("^" + nom))
         tuile.get_by_text("en veille").wait_for(timeout=15000)

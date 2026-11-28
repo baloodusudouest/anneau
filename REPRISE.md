@@ -4,6 +4,8 @@ Fichier à lire en premier dans une nouvelle session, et à mettre à jour à ch
 
 ## État (28/11/2026) — 0.22.2 : `reveil_pc.yaml` v1.1 (adresse de diffusion en `!secret reveil_pc_diffusion`), aucun changement de code. Jamais essayé sur la vraie installation.
 
+## État (29/11/2026) — 0.22.2 : `frontend/src/lib/Cercle.svelte` écrit « en veille » après le nom (`enVeille`, `SUFFIXE`, `tspan.suffixe-veille`), plus au-dessus.
+
 ## État (28/11/2026) — 0.22.1 : `app/majs.py` ne refuse plus une appli arrêtée (`_bouton`, `ordonner`), ordre `arrete`, `_suivre_arrete` (fin à la nouvelle image seule). Tests : `test_arrete_garde_son_bouton_et_reste_arrete`, `test_arrete_sans_include_stopped` ; fixture `_client(..., include_stopped=)`.
 
 ## État (28/11/2026) — 0.22.0 : les applis en veille (dossier, Ultron et arbitrages de Julien : `docs/ajout-0.22.0.md`).

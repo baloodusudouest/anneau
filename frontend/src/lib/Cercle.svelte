@@ -35,6 +35,10 @@
     })
   })
 
+  // 0.22.2 : « en veille » s'écrit sur la ligne du nom, juste après lui (au-dessus, sur la moitié basse retournée, il
+  // tombait entre deux rangées et semblait appartenir au voisin intérieur).
+  const enVeille = (s) => !s.surveiller && s.etat === 'eteint' && !!s.conteneur?.en_veille && s.conteneur?.ordre?.etat !== 'en_cours'
+  const SUFFIXE = 'en veille', CORPS_SUFFIXE = 13
   // Les services de la famille ouverte, rangés en arcs d'au plus 96 degrés au-dessus du mot.
   const montes = $derived.by(() => {
     pret
@@ -44,7 +48,7 @@
     const rangees = []
     let rang = 0, somme = 0
     for (const s of arc.f.services) {
-      const l = largeur(s.nom, CORPS_SERVICE) + 30
+      const l = largeur(s.nom, CORPS_SERVICE) + 30 + (enVeille(s) ? largeur(SUFFIXE, CORPS_SUFFIXE) + 8 : 0)
       let deg = (l / rayon(rang)) * 180 / Math.PI
       if (somme + deg > 96 && somme > 0) { rang++; somme = 0; deg = (l / rayon(rang)) * 180 / Math.PI }
       ;(rangees[rang] ||= []).push({ s, deg })
@@ -94,13 +98,13 @@
               transform="{m.bas ? 'rotate(180) ' : ''}translate(0 {CORPS_SERVICE * 0.3})"
               aria-label={m.s.nom + (m.s.etat === 'panne' ? ', en panne' : m.s.surveiller ? ', à surveiller : ' + m.s.phrase : m.s.conteneur?.phrase ? ', ' + m.s.conteneur.phrase : '')}
               onclick={() => onservice?.(m.s)} onmousedown={(e) => e.button === 1 && e.preventDefault()}
-              onauxclick={(e) => { if (e.button === 1) { e.preventDefault(); onmilieu?.(m.s) } }} onkeydown={(e) => touche(e, () => onservice?.(m.s))}>{m.s.nom}</text>
+              onauxclick={(e) => { if (e.button === 1) { e.preventDefault(); onmilieu?.(m.s) } }} onkeydown={(e) => touche(e, () => onservice?.(m.s))}>{m.s.nom}{#if enVeille(m.s)}<tspan class="suffixe-veille" font-size={CORPS_SUFFIXE} dx="8">{SUFFIXE}</tspan>{/if}</text>
         {#if m.s.surveiller}
           <!-- 0.12 : « à surveiller » écrit au-dessus du nom (la phrase entière déborderait sur les voisins : elle est
                écrite dans la liste « À surveiller » à côté de l'anneau, et sur la pastille de la vue réduite) -->
           <text class="phrase-service" text-anchor="middle" font-size="12.5" transform="{m.bas ? 'rotate(180) ' : ''}translate(0 {-CORPS_SERVICE * 0.62})">
             <title>{m.s.phrase}</title>à surveiller</text>
-        {:else if m.s.conteneur?.phrase}
+        {:else if m.s.conteneur?.phrase && !enVeille(m.s)}
           <!-- 0.17 : « éteint », « démarrage… », « mise à jour en cours… », « déjà à jour », « image du 20/11 → 21/11 » -->
           <text class="phrase-service conteneur" class:encours={m.s.conteneur.ordre?.etat === 'en_cours'} text-anchor="middle" font-size="12.5"
                 transform="{m.bas ? 'rotate(180) ' : ''}translate(0 {-CORPS_SERVICE * 0.62})">{m.s.conteneur.phrase}</text>
@@ -132,6 +136,7 @@
   .service.surveiller { fill: var(--braise); }
   .phrase-service { font-family: var(--font-sans); font-weight: 500; fill: var(--braise); pointer-events: none; }
   .phrase-service.conteneur { fill: var(--muted-foreground); }
+  .suffixe-veille { font-family: var(--font-sans); font-style: normal; font-weight: 500; fill: var(--muted-foreground); letter-spacing: 0; }
   .phrase-service.conteneur.encours { fill: var(--spectre); }
   .famille.panne, .famille.panne.active, .service.panne, .centre-grand.panne {
     fill: url(#lave); filter: drop-shadow(0 0 5px rgb(255 80 20 / 0.85)) drop-shadow(0 0 14px rgb(255 60 0 / 0.45)); animation: braise 2.6s ease-in-out infinite; }

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.22.2 — 29 novembre 2026 (« en veille » sur la ligne du nom)
+
+- Signalé par Julien : sur la moitié basse de l'anneau (noms retournés), « en veille » s'écrivait au-dessus du nom, donc entre deux rangées, et semblait appartenir au voisin intérieur (« Plex en veille » alors que c'était Audiobookshelf). Il s'écrit maintenant sur la ligne du nom, juste après lui (`Cercle.svelte` : `enVeille`, `tspan.suffixe-veille`, largeur comptée dans la place de la tuile). Les autres phrases du conteneur (« démarrage… », « déjà à jour »…) restent au-dessus.
+- Tests : 238 du serveur, 59 d'écran (`test_022` cherche le suffixe sur la ligne du nom ; capture de l'anneau).
+
 ## 0.22.2 — 28 novembre 2026 (réveil du PC : adresse de diffusion en secret)
 - `ha/packages/systeme/reveil_pc.yaml` **v1.1** : l'adresse de diffusion du réseau de la maison passe dans le secret `reveil_pc_diffusion` (`broadcast_address: !secret reveil_pc_diffusion`) ; plus aucune adresse du réseau dans ce dépôt public (revue du 28/11/2026). À poser : ajouter la ligne `reveil_pc_diffusion` dans `secrets.yaml` de Home Assistant **avant** de remplacer le fichier.
 - Aucun changement de code de l'Anneau. **Jamais essayé sur la vraie installation.**
