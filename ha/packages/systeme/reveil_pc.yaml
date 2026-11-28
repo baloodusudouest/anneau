@@ -2,6 +2,8 @@
 # PACKAGE RÉVEIL DU PC — /config/packages/systeme/reveil_pc.yaml
 # ------------------------------------------------------------
 # v1.0 — 26/11/2026 — création (L'Anneau 0.19.0).
+# v1.1 — 28/11/2026 — adresse de diffusion en secret (reveil_pc_diffusion) :
+#        plus d'adresse du réseau dans le dépôt public (revue du 28/11/2026).
 #
 # BUT
 #   L'Anneau (conteneur « anneau » du NAS) a un bouton « Réveiller » sur
@@ -40,11 +42,12 @@
 # SECRETS (secrets.yaml)
 #   pc_calcul_mac: "AA:BB:CC:DD:EE:FF"        # adresse MAC de la carte réseau filaire du PC
 #   reveil_pc_webhook: "<long, aléatoire>"     # = ANNEAU_HA_WEBHOOK_REVEIL dans Portainer
+#   reveil_pc_diffusion: "<adresse de diffusion du réseau de la maison>"   # v1.1 : se termine par .255
 #
 # ESSAI À LA MAIN (avant tout usage depuis l'Anneau)
 #   PC éteint (arrêt complet) › Outils de développement › Actions ›
 #   wake_on_lan.send_magic_packet, mac = l'adresse MAC du PC,
-#   broadcast_address = 192.168.1.255 › le PC doit démarrer.
+#   broadcast_address = l'adresse du secret reveil_pc_diffusion › le PC doit démarrer.
 # ============================================================
 
 wake_on_lan:
@@ -65,7 +68,7 @@ automation:
       - action: wake_on_lan.send_magic_packet
         data:
           mac: !secret pc_calcul_mac
-          broadcast_address: 192.168.1.255
+          broadcast_address: !secret reveil_pc_diffusion
           broadcast_port: 9
       - delay: "00:04:00"
       - if:

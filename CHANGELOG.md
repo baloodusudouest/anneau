@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.22.2 — 28 novembre 2026 (réveil du PC : adresse de diffusion en secret)
+- `ha/packages/systeme/reveil_pc.yaml` **v1.1** : l'adresse de diffusion du réseau de la maison passe dans le secret `reveil_pc_diffusion` (`broadcast_address: !secret reveil_pc_diffusion`) ; plus aucune adresse du réseau dans ce dépôt public (revue du 28/11/2026). À poser : ajouter la ligne `reveil_pc_diffusion` dans `secrets.yaml` de Home Assistant **avant** de remplacer le fichier.
+- Aucun changement de code de l'Anneau. **Jamais essayé sur la vraie installation.**
+
 ## 0.22.1 — 28 novembre 2026 (mise à jour d'une appli arrêtée depuis « À faire quand tu veux »)
 
 - Oubli de la 0.22.0, signalé par Julien : la liste des mises à jour (`app/majs.py`) refusait encore une appli arrêtée (« Watchtower ne met à jour que les conteneurs allumés, l'allumer d'abord »). Elle garde désormais son bouton : Watchtower la met à jour sans la rallumer (`WATCHTOWER_INCLUDE_STOPPED=true`, `WATCHTOWER_REVIVE_STOPPED=false`). La fin se juge à la nouvelle image seule (« mis à jour (toujours arrêté). ») ; sans ces variables, la ligne dit de les vérifier.
