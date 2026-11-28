@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.22.1 — 28 novembre 2026 (mise à jour d'une appli arrêtée depuis « À faire quand tu veux »)
+
+- Oubli de la 0.22.0, signalé par Julien : la liste des mises à jour (`app/majs.py`) refusait encore une appli arrêtée (« Watchtower ne met à jour que les conteneurs allumés, l'allumer d'abord »). Elle garde désormais son bouton : Watchtower la met à jour sans la rallumer (`WATCHTOWER_INCLUDE_STOPPED=true`, `WATCHTOWER_REVIVE_STOPPED=false`). La fin se juge à la nouvelle image seule (« mis à jour (toujours arrêté). ») ; sans ces variables, la ligne dit de les vérifier.
+- Tests : 238 du serveur (2 nouveaux dans `tests/test_majs.py`). Jamais essayé sur la vraie installation.
+
 ## 0.22.0 — 28 novembre 2026 (les applis en veille)
 
 Demande de Julien du 28/11/2026 : éteindre les applis qu'il n'utilise pas sans qu'elles sortent en rouge dans l'Anneau, avec un réglage à cocher et la possibilité de démarrer depuis l'Anneau. Mode Évolution : cadrage par questions à choix, dossier, Ultron, arbitrages de Julien (`docs/ajout-0.22.0.md`).

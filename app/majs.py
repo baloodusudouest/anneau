@@ -20,6 +20,10 @@ Décisions de Julien du 22/11/2026 (docs/ajout-0.18.0.md) :
 (Synology ou QNAP) ; l'identifiant d'une ligne du QNAP est « qnap:<conteneur> » (celles du Synology gardent le nom seul :
 un majs.json d'avant reste lisible). Une machine injoignable n'efface pas ses anciennes lignes et ne bloque pas
 l'autre : elle est dite à part (« QNAP injoignable »). Le QNAP a son propre Watchtower.
+
+0.22.1 (28/11/2026) : une appli arrêtée (en veille) garde son bouton : Watchtower la met à jour sans la rallumer
+(WATCHTOWER_INCLUDE_STOPPED=true, WATCHTOWER_REVIVE_STOPPED=false dans les deux stacks). La fin se juge alors à la
+nouvelle image seule, sans attendre « en marche » ; Watchtower qui ne voit aucun conteneur dit de vérifier ces variables.
 """
 from __future__ import annotations
 
@@ -283,8 +287,6 @@ class MisesAJour:
             return "lecture seule : l'Anneau ne donne aucun ordre"
         if ligne.get("watchtower_non"):
             return f"étiquette {ETIQUETTE_WATCHTOWER}=false : Watchtower ne le met jamais à jour"
-        if not ligne.get("running"):
-            return "arrêté : Watchtower ne met à jour que les conteneurs allumés, l'allumer d'abord"
         _, raison = image_pour_watchtower(ligne.get("image", ""))
         return raison
 
@@ -319,8 +321,6 @@ class MisesAJour:
                 raise Refus(403, "Portainer rend un autre conteneur que celui de la liste.")
             if labels.get(ETIQUETTE_PROJET) != m.projet:
                 raise Refus(403, f"Refusé : le conteneur n'a pas l'étiquette {ETIQUETTE_PROJET}={m.projet}.")
-            if not (d.get("State") or {}).get("Running"):
-                raise Refus(409, f"{nom} est arrêté : Watchtower ne met à jour que les conteneurs allumés.")
             if str(labels.get(ETIQUETTE_WATCHTOWER) or "").strip().lower() == "false":
                 raise Refus(409, f"{nom} porte l'étiquette {ETIQUETTE_WATCHTOWER}=false.")
             image, raison = image_pour_watchtower(str(config.get("Image") or ""))
@@ -335,7 +335,8 @@ class MisesAJour:
         ordre = {"id": ident, "nom": nom, "conteneur": ligne["conteneur"], "etat": "en_cours", "debut": maintenant(),
                  "debut_t": self._horloge(), "image_avant": str(d.get("Image") or ""), "id_avant": str(d.get("Id") or ""),
                  "image_param": image, "phrase": "mise à jour en cours…", "detail": "", "wt": "attente",
-                 "protege": bool(protege), "machine": m.cle}
+                 "protege": bool(protege), "machine": m.cle,
+                 "arrete": not (d.get("State") or {}).get("Running")}   # 0.22.1 : mis à jour sans le rallumer
         self.ordres[ident] = ordre
         self._garder()
         self.noter("lancé", nom, conteneur=ligne["conteneur"], protege=bool(protege), machine=m.cle)
@@ -408,6 +409,9 @@ class MisesAJour:
                 continue                                       # recréation en plein milieu : on attend
             neuve = str(d.get("Image") or "") not in ("", o.get("image_avant"))
             marche = bool((d.get("State") or {}).get("Running"))
+            if o.get("arrete"):                                # 0.22.1 : appli arrêtée, la nouvelle image suffit
+                self._suivre_arrete(ident, o, neuve, marche)
+                continue
             if neuve and marche:
                 self._finir(ident, "fini", "mis à jour.")
                 continue
@@ -425,6 +429,22 @@ class MisesAJour:
                 self._finir(ident, "echec", "Watchtower n'a trouvé aucun conteneur en marche de cette image : rien n'a changé.")
             elif not neuve:
                 self._finir(ident, "fini", "déjà à jour (Watchtower n'a pas trouvé d'image plus récente).")
+
+    def _suivre_arrete(self, ident: str, o: dict, neuve: bool, marche: bool) -> None:
+        """0.22.1 : fin de la mise à jour d'un conteneur arrêté, jugée à la nouvelle image (jamais à « en marche »)."""
+        if neuve:
+            self._finir(ident, "fini", "mis à jour (toujours arrêté)." if not marche else "mis à jour.")
+            return
+        if o.get("wt") != "fini":
+            return
+        r = o.get("wt_resume") or {}
+        if r.get("failed"):
+            self._finir(ident, "echec", "Watchtower signale un échec (voir son journal) : image inchangée.")
+        elif r and not r.get("scanned"):
+            self._finir(ident, "echec", "Watchtower n'a pas vu le conteneur arrêté : WATCHTOWER_INCLUDE_STOPPED=true dans son "
+                                        "service de la stack ? Rien n'a changé.")
+        else:
+            self._finir(ident, "fini", "déjà à jour (Watchtower n'a pas trouvé d'image plus récente).")
 
     def vider_resultats(self) -> None:
         t = self._horloge()

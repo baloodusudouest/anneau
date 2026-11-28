@@ -66,7 +66,7 @@ def monde():
     return p, reg
 
 
-def _client(tmp_path, monde, lecture_seule=False, wt_jeton=JETON, saut=()):
+def _client(tmp_path, monde, lecture_seule=False, wt_jeton=JETON, saut=(), include_stopped=False):
     p, reg = monde
     main.ETAT.clear()
     (tmp_path / "services.yaml").write_text(FICHIER, encoding="utf-8")
@@ -80,7 +80,7 @@ def _client(tmp_path, monde, lecture_seule=False, wt_jeton=JETON, saut=()):
     veille = Veille(tmp_path, services.lire(tmp_path / "services.yaml"), sonder=sonder, examiner=examiner)
     cfg = Config(password=MDP, data=tmp_path, static=tmp_path / "static", attente_connexion=False, veille=False,
                  sauvegarde_auto=False, portainer_url=URL, portainer_cle=CLE, watchtower_url=URL_WT, watchtower_jeton=wt_jeton)
-    wt = FauxWatchtower(p)
+    wt = FauxWatchtower(p, include_stopped=include_stopped)
     wt.saut.update(saut)
     main.ETAT.update(cfg=cfg, veille=veille, transport_portainer=p.transport(), transport_watchtower=wt.transport(),
                      transport_registres=reg.transport())
@@ -159,7 +159,7 @@ def test_la_liste_des_applis_a_mettre_a_jour(client, monde):
     assert "protégé" in par["anneau"]["protege"] and par["anneau"]["bouton"]
     assert "base de données" in par["cache-redis"]["protege"]
     assert par["bazarr"]["bouton"]                                          # lscr.io → ghcr.io suivi
-    assert not par["dormeur"]["bouton"] and "allumer d'abord" in par["dormeur"]["pourquoi"]
+    assert par["dormeur"]["bouton"] and not par["dormeur"]["pourquoi"]     # 0.22.1 : arrêté, bouton quand même
     g = par["immich-server"]
     assert g["sorte"] == "figee" and not g["bouton"] and g["protege"] == ""          # 0.18.1 : pas de « protégé » sans bouton
     assert g["phrase"] == "version 2.4.1 publiée, tu as 2.3.0 : changer GALERIE_VERSION dans la stack"
@@ -214,8 +214,6 @@ def test_refus(client, monde, monkeypatch):
     assert client.post("/api/majs/ailleurs/mettre-a-jour", headers=ORIGINE).status_code == 404   # hors de la liste
     assert client.post("/api/majs/inconnu/mettre-a-jour", headers=ORIGINE).status_code == 404
     assert client.post("/api/majs/immich-server/mettre-a-jour", headers=ORIGINE).status_code == 404   # figée : pas de bouton
-    r = client.post("/api/majs/dormeur/mettre-a-jour", headers=ORIGINE)
-    assert r.status_code == 409 and "arrêté" in r.json()["detail"]
     # le conteneur a quitté la stack entre la liste et le clic : refusé
     p.conteneurs["bazarr"]["Config"]["Labels"]["com.docker.compose.project"] = "autre"
     r = client.post("/api/majs/bazarr/mettre-a-jour", headers=ORIGINE)
@@ -318,3 +316,34 @@ def test_image_privee_lue_avec_le_jeton_ghcr(monde):
     with pytest.raises(ErreurRegistre, match="refuse le jeton") as e:
         asyncio.run(faux.empreinte("ghcr.io/exemple/secret:latest"))
     assert "perime" not in str(e.value)
+
+
+def test_arrete_garde_son_bouton_et_reste_arrete(tmp_path, monde):
+    """0.22.1 : une appli arrêtée (en veille) a son bouton ; Watchtower (INCLUDE_STOPPED) la met à jour sans la rallumer."""
+    p, _ = monde
+    with _client(tmp_path, monde, include_stopped=True) as c:
+        c.post("/api/connexion", json={"mot_de_passe": MDP})
+        verifier(c)
+        l = lignes(c)["dormeur"]
+        assert l["bouton"] and not l["pourquoi"]
+        avant = p.conteneurs["dormeur"]["Image"]
+        assert c.post("/api/majs/dormeur/mettre-a-jour", headers=ORIGINE).status_code == 202
+        assert attendre(lambda: p.conteneurs["dormeur"]["Image"] != avant)
+        tour(c)
+        o = lignes(c)["dormeur"]["ordre"]
+        assert o["etat"] == "fini" and "toujours arrêté" in o["phrase"]
+        assert p.etat("dormeur") == "exited"
+    main.ETAT.clear()
+
+
+def test_arrete_sans_include_stopped(client, monde):
+    """Sans WATCHTOWER_INCLUDE_STOPPED, Watchtower ignore le conteneur arrêté : la ligne le dit, rien ne change."""
+    p, _ = monde
+    verifier(client)
+    avant = p.conteneurs["dormeur"]["Image"]
+    assert client.post("/api/majs/dormeur/mettre-a-jour", headers=ORIGINE).status_code == 202
+    assert attendre(lambda: main.ETAT["majs"].ordres["dormeur"].get("wt") == "fini")
+    tour(client)
+    o = lignes(client)["dormeur"]["ordre"]
+    assert o["etat"] == "echec" and "INCLUDE_STOPPED" in o["phrase"]
+    assert p.conteneurs["dormeur"]["Image"] == avant and p.etat("dormeur") == "exited"
