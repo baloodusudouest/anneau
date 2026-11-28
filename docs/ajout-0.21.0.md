@@ -10,7 +10,7 @@ comme il le fait pour la stack « homelab » du Synology.
   sonarr, radarr, lidarr:develop, bazarr, prowlarr, jackett, flaresolverr, whisparrv3, stash, yt-dlp-webui, auto-m4b,
   watchtower). La plupart en `network_mode: host`.
 - Watchtower du QNAP : `nickfedor/watchtower:1`, `WATCHTOWER_SCHEDULE=0 0 5 * * *`, API HTTP publiée sur
-  `192.168.1.33:8099`, jeton propre au QNAP, `WATCHTOWER_HTTP_API_PERIODIC_POLLS=true`.
+  `<QNAP>:8099`, jeton propre au QNAP, `WATCHTOWER_HTTP_API_PERIODIC_POLLS=true`.
 - Anneau 0.20.0 : un seul environnement Portainer (`ANNEAU_PORTAINER_ENV` ou premier Type 1, jamais l'agent du QNAP),
   `majs.py` filtré sur `com.docker.compose.project=homelab`, un seul Watchtower (`ANNEAU_WATCHTOWER_URL/JETON`,
   réseau interne), `INTERDITS` par nom, champ de tuile `conteneur:` sans machine.
@@ -19,7 +19,7 @@ comme il le fait pour la stack « homelab » du Synology.
 
 ## Choix de Julien (questions à choix, 27/11/2026)
 1. **Configuration** : variables dédiées `ANNEAU_QNAP_PORTAINER_ENV`, `ANNEAU_QNAP_WATCHTOWER_URL`
-   (`http://192.168.1.33:8099`), `ANNEAU_QNAP_WATCHTOWER_JETON`. Même Portainer et même clé `ANNEAU_PORTAINER_CLE`
+   (`http://<QNAP>:8099`), `ANNEAU_QNAP_WATCHTOWER_JETON`. Même Portainer et même clé `ANNEAU_PORTAINER_CLE`
    (le Portainer du Synology relaie l'agent). Projet lu : `media`.
 2. **« À faire quand tu veux »** : une seule liste, chaque ligne étiquetée Synology ou QNAP.
 3. **Fiches des tuiles du QNAP** : Allumer, Éteindre, Mettre à jour, comme le Synology. Une tuile `machine: Qnap`
