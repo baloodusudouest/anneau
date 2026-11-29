@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.22.4 — 29 novembre 2026 (toutes les phrases du conteneur sur la ligne du nom)
+
+- Signalé par Julien : « démarrage… » débordait sur l'anneau (moitié basse, au-dessus du nom retourné). Toutes les phrases du conteneur (« démarrage… », « extinction… », « mise à jour en cours… », « déjà à jour », « image du … », « en veille ») s'écrivent maintenant sur la ligne du nom, juste après lui, et leur place est comptée dans l'arc (`Cercle.svelte` : `suffixe`, `tspan.suffixe-conteneur`, bleu pendant un ordre en cours). Seul « à surveiller » reste au-dessus du nom.
+- Tests : 238 du serveur, 59 d'écran (`test_017` et `test_022` lisent la phrase sur la ligne du nom).
+
 ## 0.22.3 — 29 novembre 2026 (« en veille » sur la ligne du nom)
 
 - Signalé par Julien : sur la moitié basse de l'anneau (noms retournés), « en veille » s'écrivait au-dessus du nom, donc entre deux rangées, et semblait appartenir au voisin intérieur (« Plex en veille » alors que c'était Audiobookshelf). Il s'écrit maintenant sur la ligne du nom, juste après lui (`Cercle.svelte` : `enVeille`, `tspan.suffixe-veille`, largeur comptée dans la place de la tuile). Les autres phrases du conteneur (« démarrage… », « déjà à jour »…) restent au-dessus. Tout le nom est cliquable, espaces compris (`pointer-events: bounding-box`) : un clic entre « Séries » et « en veille » tombait sur l'anneau.

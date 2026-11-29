@@ -788,7 +788,7 @@ def test_017_conteneur_eteindre_allumer_mettre_a_jour(page):
     if famille(page, "Collecte").get_attribute("aria-expanded") != "true":
         famille(page, "Collecte").click()
     if page.ecran == "pc":
-        page.locator("text.phrase-service.conteneur", has_text="déjà à jour").wait_for()
+        page.locator("tspan.suffixe-conteneur", has_text="déjà à jour").wait_for()   # 0.22.4 : sur la ligne du nom
     else:
         page.locator(".dessous").get_by_role("button", name=re.compile("^" + nom)).get_by_text("déjà à jour").wait_for()
     assert not _deborde(page)
@@ -848,7 +848,7 @@ def test_022_applis_en_veille(page):
         famille(page, "Collecte").click()
     if page.ecran == "pc":
         service = page.locator("text.service", has_text=nom)
-        service.locator("tspan.suffixe-veille", has_text="en veille").wait_for(timeout=15000)   # 0.22.2 : sur sa ligne
+        service.locator("tspan.suffixe-conteneur", has_text="en veille").wait_for(timeout=15000)   # 0.22.2 : sur sa ligne
         if os.environ.get("CAPTURES"):
             time.sleep(1.5)                                          # les noms montent sur l'anneau
             page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-veille-anneau-{page.ecran}.png")
