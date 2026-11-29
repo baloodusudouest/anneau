@@ -42,9 +42,19 @@ export function pourPortainer(valeurs, variables) {
   return { texte: lignes.join('\n') + (lignes.length ? '\n' : ''), n: lignes.length, vides }
 }
 
-// Le lien qui ouvre la note d'une variable dans Obsidian.
-export const lienNote = (coffre, nom) =>
-  `obsidian://open?vault=${encodeURIComponent(coffre || 'Maison')}&file=${encodeURIComponent(`3 Infrastructure et stack/Stack/Variables/Variable — ${nom}`)}`
+// 0.22.5 : le lien qui ouvre une note du coffre dans SilverBullet (Obsidian est retiré depuis le 18/11/2026).
+// adresse : réglage « coffre_adresse » (par exemple https://<NAS>:9101) ; vide : pas de lien.
+// chemin : chemin de la note dans le coffre, sans « .md » (« 3 Infrastructure et stack/Stack/Ports »).
+// Une page de SilverBullet s'ouvre par son nom : chaque morceau du chemin est encodé, les « / » restent.
+export const lienNote = (adresse, chemin) => {
+  const base = String(adresse || '').trim().replace(/\/+$/, '')
+  const c = String(chemin || '').trim().replace(/\.md$/, '')
+  if (!base || !c) return ''
+  return `${base}/${c.split('/').map(encodeURIComponent).join('/')}`
+}
+
+// Chemin de la note d'une variable de la stack dans le coffre.
+export const noteVariable = (nom) => `3 Infrastructure et stack/Stack/Variables/Variable — ${nom}`
 
 // 0.20 : retire les lignes de bloc Markdown (```yaml, ```) d'un homelab collé depuis la note du coffre
 // (le serveur refuse le balisage Markdown). Rien d'autre n'est touché.

@@ -1,6 +1,6 @@
 """La carte de la maison (0.11, décision du 18/11/2026 : Atlas basculé dans l'Anneau).
 
-Le coffre Obsidian fabrique carte.json à chaque envoi (action GitHub « carte » du coffre) et la pousse dans le dépôt
+Le coffre fabrique carte.json à chaque envoi (action GitHub « carte » du coffre) et la pousse dans le dépôt
 privé d'Atlas (ANNEAU_ATLAS_DEPOT), réduit à ce seul fichier. L'Anneau la relit toutes les heures (et sur le bouton de
 Réglages) avec le jeton en lecture seule ANNEAU_GITHUB_JETON, côté serveur seulement, et garde la dernière carte valide
 dans <données>/documents/carte.json : GitHub ou Internet en panne, la carte reste là, avec son âge.

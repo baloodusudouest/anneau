@@ -1174,7 +1174,7 @@ def telecharger_variables(nom: str):
 def lire_stack(request: Request):
     """homelab.yml déposé dans l'Anneau : ses services et ses variables (noms, défaut, services qui les lisent).
     0.10.1 : avec l'adresse https de l'Anneau tirée des tuiles, pour le lien de l'avertissement « ouvert en http »."""
-    return {**stack.etat(ETAT["cfg"].data), "coffre": ETAT["reglages"].get("coffre_obsidian"),
+    return {**stack.etat(ETAT["cfg"].data), "coffre": ETAT["reglages"].get("coffre_adresse"),
             "adresse_https": adresse_https(ETAT["veille"].fichier, _port(request))}
 
 
@@ -1188,7 +1188,7 @@ async def importer_stack(corps: dict = Body(...)):
     except OSError as exc:
         raise HTTPException(500, f"Le dossier de l'Anneau n'accepte pas l'écriture : {exc}") from exc
     log.info("homelab.yml importé : %d service(s), %d variable(s)", len(e["services"]), len(e["variables"]))
-    return {**e, "coffre": ETAT["reglages"].get("coffre_obsidian")}
+    return {**e, "coffre": ETAT["reglages"].get("coffre_adresse")}
 
 
 @app.get("/api/stack/fichier")
@@ -1218,7 +1218,8 @@ def _vue_carte() -> dict:
     cfg = ETAT["cfg"]
     c = carte.lire(cfg.data)
     return {"etat": {**carte.etat(cfg.data), "regle": bool(cfg.atlas_depot and cfg.github_jeton)},
-            "carte": carte.avec_voyants(c, _tuiles()) if c else None}
+            "carte": carte.avec_voyants(c, _tuiles()) if c else None,
+            "coffre": ETAT["reglages"].get("coffre_adresse")}       # 0.22.5 : liens « Sa note dans le coffre » (SilverBullet)
 
 
 @app.get("/api/carte")

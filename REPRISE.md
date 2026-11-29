@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (29/11/2026) — 0.22.5 : liens vers les notes du coffre dans SilverBullet. `lib/environnement.js` : `lienNote(adresse, chemin)` (seule fonction de lien), `noteVariable(nom)` ; `lib/carte/modele.js` n'a plus de `lienNote` ; `Graphe.svelte`, `Liste.svelte` : prop `coffre` passée par `reglages/Maison.svelte` (`vue.coffre`) ; `reglages/Stack.svelte` : champ « Adresse de SilverBullet » (`coffre_adresse`). Serveur : `sauvegardes.DEFAUTS["coffre_adresse"]` (vide), `RE_ADRESSE_COFFRE`, `coffre_obsidian` ignoré ; `coffre` dans `/api/stack` et `/api/carte`. Tests : `test_adresse_du_coffre`, `test_lien_note_vers_silverbullet`. **Geste à faire** (Julien) : Réglages › Stack et variables › Adresse de SilverBullet = l'adresse HTTPS Tailscale de SilverBullet Maison (port 9101), Enregistrer. Jamais essayé sur la vraie installation (ouverture d'une note par son nom dans SilverBullet 3.0.1, depuis l'iPhone et le PC).
+
 ## État (28/11/2026) — 0.22.2 : `reveil_pc.yaml` v1.1 (adresse de diffusion en `!secret reveil_pc_diffusion`), aucun changement de code. Jamais essayé sur la vraie installation.
 
 ## État (29/11/2026) — 0.22.4 : toutes les phrases du conteneur en suffixe du nom sur l'anneau (`suffixe(s)`, `tspan.suffixe-conteneur`, `.encours`) ; plus de `text.phrase-service.conteneur`.

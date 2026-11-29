@@ -63,9 +63,9 @@
 
   {#if c}
     {#if large && !forcerListe}
-      <SvelteFlowProvider><Graphe carte={c} /></SvelteFlowProvider>
+      <SvelteFlowProvider><Graphe carte={c} coffre={vue?.coffre || ''} /></SvelteFlowProvider>
     {:else}
-      <div class="mx-auto max-w-3xl"><Liste carte={c} /></div>
+      <div class="mx-auto max-w-3xl"><Liste carte={c} coffre={vue?.coffre || ''} /></div>
     {/if}
     {#if c.hors_carte?.length}
       <p class="mt-3 text-sm text-muted-foreground">Tuiles de l'Anneau qui ne sont sur aucune carte : {c.hors_carte.map((t) => t.nom).join(', ')}.</p>

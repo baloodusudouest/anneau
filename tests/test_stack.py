@@ -1,5 +1,5 @@
 """0.10 : homelab.yml déposé dans l'Anneau (variables attendues, téléchargement), téléchargement de services.yaml,
-nom du coffre Obsidian, tuile « Export des variables ancien »."""
+adresse de SilverBullet (0.22.5, ex-nom du coffre Obsidian), tuile « Export des variables ancien »."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -65,7 +65,7 @@ def test_routes_stack(client):
     assert client.get("/api/stack").status_code == 401
     connecter(client)
     e = client.get("/api/stack").json()
-    assert e["present"] is False and e["coffre"] == "Maison"
+    assert e["present"] is False and e["coffre"] == ""
     assert client.get("/api/stack/fichier").status_code == 404
     r = client.post("/api/stack", json={"texte": STACK.replace("${TZ}", "Europe/Paris", 1) + "\n"})
     assert r.status_code == 200 and r.json()["present"]
@@ -86,12 +86,18 @@ def test_telecharger_services(client, tmp_path):
     assert client.get("/api/services/fichier").status_code == 404
 
 
-def test_nom_du_coffre(client):
+def test_adresse_du_coffre(client):
+    """0.22.5 : les liens vers les notes vont à SilverBullet ; l'ancien nom de coffre Obsidian n'est plus lu."""
     connecter(client)
-    assert client.put("/api/reglages", json={"reglages": {"coffre_obsidian": "Maison numérique"}}).json()["reglages"]["coffre_obsidian"] == "Maison numérique"
-    assert client.put("/api/reglages", json={"reglages": {"coffre_obsidian": "a/b"}}).status_code == 400
-    assert client.put("/api/reglages", json={"reglages": {"coffre_obsidian": ""}}).status_code == 400
-    assert client.get("/api/stack").json()["coffre"] == "Maison numérique"
+    r = client.put("/api/reglages", json={"reglages": {"coffre_adresse": "https://nas.exemple.test:9101/"}})
+    assert r.json()["reglages"]["coffre_adresse"] == "https://nas.exemple.test:9101"          # « / » final retiré
+    for faux in ("nas:9101", "ftp://nas", "https://nas/x?y=1", "https://nas/#a", "https://n as", "https://" + "a" * 200):
+        assert client.put("/api/reglages", json={"reglages": {"coffre_adresse": faux}}).status_code == 400, faux
+    assert client.get("/api/stack").json()["coffre"] == "https://nas.exemple.test:9101"
+    assert client.get("/api/carte").json()["coffre"] == "https://nas.exemple.test:9101"
+    assert client.put("/api/reglages", json={"reglages": {"coffre_adresse": ""}}).json()["reglages"]["coffre_adresse"] == ""
+    r = client.put("/api/reglages", json={"reglages": {"coffre_obsidian": "Maison"}}).json()["reglages"]   # ignoré
+    assert "coffre_obsidian" not in r
 
 
 def test_tuile_export_ancien(tmp_path):

@@ -59,3 +59,19 @@ def test_sans_valeurs_rien_ne_change_sauf_les_defauts():
 def test_bloc_markdown_retire():
     r = js("""return e.sansBlocMarkdown('Texte\\n```yaml\\nservices:\\n  a:\\n```\\n')""")
     assert r == "Texte\nservices:\n  a:\n"
+
+
+def test_lien_note_vers_silverbullet():
+    """0.22.5 : une seule fonction de lien, vers SilverBullet ; rien sans adresse."""
+    r = js("""return [
+      e.lienNote('https://nas.exemple.test:9101/', '3 Infrastructure et stack/Stack/Ports'),
+      e.lienNote('https://nas.exemple.test:9101', e.noteVariable('MAISON_JETON')),
+      e.lienNote('https://nas.exemple.test:9101', 'Dossier/Note — été.md'),
+      e.lienNote('', '3 Infrastructure et stack/Stack/Ports'),
+      e.lienNote('https://nas.exemple.test:9101', ''),
+    ]""")
+    assert r[0] == "https://nas.exemple.test:9101/3%20Infrastructure%20et%20stack/Stack/Ports"
+    assert r[1] == ("https://nas.exemple.test:9101/3%20Infrastructure%20et%20stack/Stack/Variables/"
+                    "Variable%20%E2%80%94%20MAISON_JETON")
+    assert r[2] == "https://nas.exemple.test:9101/Dossier/Note%20%E2%80%94%20%C3%A9t%C3%A9"
+    assert r[3] == "" and r[4] == ""

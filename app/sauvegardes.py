@@ -55,8 +55,11 @@ DEBUT_AGE = "-----BEGIN AGE ENCRYPTED FILE-----"
 FIN_AGE = "-----END AGE ENCRYPTED FILE-----"
 
 # Réglages d'usage de l'Anneau (maison.Reglages dans <données>/reglages.json). Aucune ancienne variable à reprendre.
-DEFAUTS = {"heure_sauvegarde": "03:30", "cle_publique": "", "coffre_obsidian": "Maison",   # 0.10 : nom du coffre pour les liens obsidian://
+DEFAUTS = {"heure_sauvegarde": "03:30", "cle_publique": "",
+           "coffre_adresse": "",   # 0.22.5 : adresse de SilverBullet (liens vers les notes du coffre) ; vide : pas de lien
            "veille": ""}      # 0.22 : clés des tuiles en veille, séparées par des virgules (« gazette,comptoir »)
+# 0.22.5 : « coffre_obsidian » (nom du coffre pour les liens obsidian://, depuis la 0.10) n'est plus lu : Obsidian est retiré
+# depuis le 18/11/2026. Une ancienne valeur dans reglages.json ou dans une sauvegarde est ignorée.      # 0.22 : clés des tuiles en veille, séparées par des virgules (« gazette,comptoir »)
 EXCLUS = ("cle_publique",)   # jamais dans la sauvegarde de l'Anneau (est_secret l'écarte déjà : « cle »)
 
 RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -65,6 +68,7 @@ RE_HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 RE_CLE_TUILE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 RE_CLE_AGE = re.compile(r"^age1[02-9ac-hj-np-z]{58}$")       # clé publique age : bech32, 62 caractères
 RE_EXPORT = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{6}(-\d{1,3})?\.age$")
+RE_ADRESSE_COFFRE = re.compile(r"^https?://[^\s/?#]+(/[^\s?#]*)?$")   # 0.22.5 : adresse de SilverBullet, sans ? ni #
 RE_MANUELLE = re.compile(r"^(\d{4}-\d{2}-\d{2})-\d{6}(-\d{1,3})?-manuelle$")
 
 
@@ -91,8 +95,10 @@ def valider(valeurs: dict) -> dict:
             v = valider_cle(v)
         if k == "veille":
             v = joindre_veille(lire_veille(v, strict=True))
-        if k == "coffre_obsidian" and (not v or len(v) > 80 or any(c in v for c in "/\\\n")):
-            raise Refus("coffre_obsidian : le nom du coffre tel qu'Obsidian l'affiche (80 caractères au plus, sans /).")
+        if k == "coffre_adresse":
+            v = v.rstrip("/")
+            if v and (len(v) > 200 or not RE_ADRESSE_COFFRE.match(v)):
+                raise Refus("coffre_adresse : l'adresse de SilverBullet, par exemple « https://<NAS>:9101 » (200 caractères au plus, sans ? ni #).")
         propres[k] = v
     return propres
 

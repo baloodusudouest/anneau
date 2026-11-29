@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.22.5 — 29 novembre 2026 (liens vers les notes du coffre : SilverBullet)
+
+- **Liens morts depuis le 18/11** (audit du 29/11/2026) : « Note dans Obsidian » (Réglages › Stack et variables) et « Sa note dans le coffre » (carte de la maison, graphe et liste) ouvraient `obsidian://…`, alors qu'Obsidian est retiré et que le coffre se lit dans SilverBullet. Ils ouvrent maintenant la note dans SilverBullet.
+- **Une seule fonction** : `lienNote(adresse, chemin)` dans `frontend/src/lib/environnement.js` (chaque morceau du chemin encodé, « .md » retiré ; rien sans adresse), et `noteVariable(nom)` pour les variables. La copie de `lib/carte/modele.js` est retirée ; `Graphe.svelte` et `Liste.svelte` reçoivent l'adresse (`coffre`) de `Maison.svelte`.
+- **Réglage** : `coffre_adresse` (Réglages › Stack et variables, « Adresse de SilverBullet ») remplace `coffre_obsidian` ; vide par défaut, donc aucun lien tant qu'il n'est pas rempli (choix de Julien du 29/11 : l'adresse HTTPS Tailscale, port 9101). Adresse en `http(s)://`, 200 caractères au plus, sans `?` ni `#`, « / » final retiré. L'ancien réglage est ignoré, dans `reglages.json` comme dans une sauvegarde. `GET /api/stack`, `POST /api/stack` et `GET /api/carte` renvoient l'adresse dans `coffre`. Aucune adresse réelle dans le dépôt.
+- Textes du serveur qui parlaient encore d'Obsidian (`app/stack.py`, `app/carte.py`) remis à jour.
+- Tests : 239 du serveur (`test_adresse_du_coffre`, `test_lien_note_vers_silverbullet` avec Node), 59 d'écran.
+- Jamais essayé sur la vraie installation.
+
 ## 0.22.4 — 29 novembre 2026 (toutes les phrases du conteneur sur la ligne du nom)
 
 - Signalé par Julien : « démarrage… » débordait sur l'anneau (moitié basse, au-dessus du nom retourné). Toutes les phrases du conteneur (« démarrage… », « extinction… », « mise à jour en cours… », « déjà à jour », « image du … », « en veille ») s'écrivent maintenant sur la ligne du nom, juste après lui, et leur place est comptée dans l'arc (`Cercle.svelte` : `suffixe`, `tspan.suffixe-conteneur`, bleu pendant un ordre en cours). Seul « à surveiller » reste au-dessus du nom.

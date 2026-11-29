@@ -10,9 +10,10 @@
   import Noeud from './Noeud.svelte'
   import Quartier from './Quartier.svelte'
   import Circulation from './Circulation.svelte'
-  import { NATURES, FOND, VOYANTS, nature, couleur, indexer, voisins, lienNote } from './modele.js'
+  import { NATURES, FOND, VOYANTS, nature, couleur, indexer, voisins } from './modele.js'
+  import { lienNote } from '../environnement.js'
 
-  let { carte } = $props()
+  let { carte, coffre = '' } = $props()      // 0.22.5 : coffre = adresse de SilverBullet
   const L = 190, H = 54
   const nodeTypes = { service: Noeud, quartier: Quartier }
   const MARGE = 36, TETE = 56, ECART = 90
@@ -187,7 +188,7 @@
         · tuile {s.tuile ? VOYANTS[s.voyant]?.nom ?? s.voyant : 'absente'}{s.etat === 'pause' ? ' · en pause' : ''}{s.incertain ? ' · à vérifier' : ''}</p>
       <div class="gestes">
         <button class="bouton" onclick={() => centrer(s.id)}>Autour de lui</button>
-        {#if lienNote(s)}<a class="bouton" href={lienNote(s)}>Sa note dans le coffre</a>{/if}
+        {#if lienNote(coffre, s.note)}<a class="bouton" href={lienNote(coffre, s.note)}>Sa note dans le coffre</a>{/if}
       </div>
       <p class="text-sm">{s.role}</p>
       <Circulation {carte} parId={idx.parId} id={s.id} ouvrir={(id) => (choisi = id)} />

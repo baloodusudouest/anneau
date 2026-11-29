@@ -50,5 +50,4 @@ export function circulation(carte, id) {
   return r
 }
 
-// Adresse de la note du service dans le coffre Obsidian (ouvre l'appli Obsidian si elle est installée)
-export const lienNote = (s) => (s.note ? 'obsidian://open?vault=' + encodeURIComponent('Maison') + '&file=' + encodeURIComponent(s.note) : '')
+// 0.22.5 : le lien vers la note d'un service vient de environnement.js (lienNote, SilverBullet) ; plus de copie ici.

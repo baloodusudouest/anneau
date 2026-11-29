@@ -1,10 +1,10 @@
 """0.10 : le fichier de la stack (homelab.yml), gardé dans le dossier de l'Anneau pour deux usages :
   - la liste des variables attendues (noms, défaut, services qui les lisent) de la page Variables ;
-  - « Télécharger homelab.yml », prêt pour Portainer, sans le copier depuis Obsidian.
+  - « Télécharger homelab.yml », prêt pour Portainer, sans le copier depuis le coffre.
 
 Il arrive par un import de fichier (Variables › Importer homelab.yml), jamais collé. Il ne doit contenir que des
 références ${VARIABLE} : une ligne qui ressemble à une valeur de secret fait refuser tout le fichier.
-Le coffre Obsidian fait foi ; ce fichier n'en est qu'une copie déposée par Julien.
+Le coffre (SilverBullet) fait foi ; ce fichier n'en est qu'une copie déposée par Julien.
 """
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def verifier(texte: str) -> tuple[list[str], list[dict]]:
     if len(texte.encode("utf-8")) > TAILLE:
         raise StackInvalide("Fichier trop gros pour être homelab.yml (512 Ko au plus).")
     if texte.lstrip().startswith(("---\ntype:", "# homelab.yml\n")) or "```" in texte:
-        raise StackInvalide("Ce fichier contient du balisage Markdown (copié depuis la note Obsidian ?) : "
+        raise StackInvalide("Ce fichier contient du balisage Markdown (copié depuis la note du coffre ?) : "
                             "exporte seulement le bloc YAML, sans les ``` ni l'en-tête de la note.")
     for n, ligne in enumerate(texte.splitlines(), 1):
         if ligne.lstrip().startswith("#"):

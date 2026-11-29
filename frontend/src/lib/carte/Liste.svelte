@@ -2,8 +2,9 @@
   // Sur téléphone, la carte se lit en liste : machine › services, avec le voyant de chaque tuile ; toucher un service
   // montre d'où vient ce qu'il reçoit et où va ce qu'il fournit (même contenu que le panneau de la carte).
   import Circulation from './Circulation.svelte'
-  import { VOYANTS, couleur, indexer, lienNote } from './modele.js'
-  let { carte } = $props()
+  import { VOYANTS, couleur, indexer } from './modele.js'
+  import { lienNote } from '../environnement.js'
+  let { carte, coffre = '' } = $props()      // 0.22.5 : coffre = adresse de SilverBullet
   const idx = $derived(indexer(carte))
   let ouvert = $state('')
   let enPanne = $state(false)
@@ -36,7 +37,7 @@
           {#if ouvert === s.id}
             <div class="px-4 pb-4">
               <p class="text-sm">{s.role}</p>
-              {#if lienNote(s)}<p class="mt-2 text-sm"><a class="underline underline-offset-4" href={lienNote(s)}>Sa note dans le coffre</a></p>{/if}
+              {#if lienNote(coffre, s.note)}<p class="mt-2 text-sm"><a class="underline underline-offset-4" href={lienNote(coffre, s.note)}>Sa note dans le coffre</a></p>{/if}
               <Circulation {carte} parId={idx.parId} id={s.id} {ouvrir} />
             </div>
           {/if}

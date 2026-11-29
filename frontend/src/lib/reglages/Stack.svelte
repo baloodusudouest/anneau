@@ -14,7 +14,7 @@
   import { api } from '$lib/api.js'
   import { duree } from '$lib/temps.js'
   import { chiffrer, dechiffrer, genererPaire, publiqueDe, clePriveeValide, sur, empreinte } from '$lib/chiffre.js'
-  import { comprendre, sensible, pourPortainer, lienNote, resoudre, sansBlocMarkdown } from '$lib/environnement.js'
+  import { comprendre, sensible, pourPortainer, lienNote, noteVariable, resoudre, sansBlocMarkdown } from '$lib/environnement.js'
   import { Button } from '$lib/components/ui/button/index.js'
 
   let { ondeconnecte } = $props()
@@ -24,10 +24,10 @@
   const echec = (x) => { if (x?.statut === 401) ondeconnecte?.(); else dire(x?.message || String(x)) }
 
   // ---------------------------------------------------------------- la stack
-  let pile = $state({ present: false, variables: [], services: [], coffre: 'Maison', adresse_https: '' })
-  let coffre = $state('Maison')
+  let pile = $state({ present: false, variables: [], services: [], coffre: '', adresse_https: '' })
+  let coffre = $state('')                // 0.22.5 : adresse de SilverBullet (liens vers les notes)
   let champStack = $state(null)
-  async function lireStack() { try { pile = await api.get('/api/stack'); coffre = pile.coffre; await lireTexteStack() } catch (x) { echec(x) } }
+  async function lireStack() { try { pile = await api.get('/api/stack'); coffre = pile.coffre || ''; await lireTexteStack() } catch (x) { echec(x) } }
   // 0.20 : le texte du homelab (sans aucune valeur : seulement des références), pour le homelab avec ses valeurs
   let texteStack = $state('')
   async function lireTexteStack() {
@@ -60,7 +60,7 @@
     catch (x) { echec(x) }
   }
   async function changerCoffre() {
-    try { coffre = (await api.put('/api/reglages', { reglages: { coffre_obsidian: coffre } })).reglages.coffre_obsidian; dire(`Liens vers le coffre « ${coffre} ».`) } catch (x) { echec(x) }
+    try { coffre = (await api.put('/api/reglages', { reglages: { coffre_adresse: coffre } })).reglages.coffre_adresse; dire(coffre ? `Liens des notes vers ${coffre}.` : 'Liens des notes retirés.') } catch (x) { echec(x) }
   }
 
   // ---------------------------------------------------------------- la clé
@@ -365,7 +365,7 @@
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <code class="break-all font-medium">{v.nom}</code>
             {#if v.defaut === null}<span class="text-xs text-[var(--app)]">à remplir</span>{:else}<span class="text-xs text-muted-foreground">facultative{v.defaut ? ` (défaut : ${v.defaut})` : ''}</span>{/if}
-            <a class="text-xs underline underline-offset-4" href={lienNote(coffre, v.nom)}>Note dans Obsidian</a>
+            {#if lienNote(coffre, noteVariable(v.nom))}<a class="text-xs underline underline-offset-4" href={lienNote(coffre, noteVariable(v.nom))}>Note dans le coffre</a>{/if}
           </div>
           <p class="break-words text-muted-foreground">{v.services.join(', ')}</p>
           {#if valeurs}
@@ -381,10 +381,10 @@
       {/each}
     </ul>
     <div class="mt-4 flex flex-wrap items-end gap-3">
-      <label class="grid gap-1 text-sm" for="nom-coffre">Nom du coffre Obsidian (liens des notes)
-        <input id="nom-coffre" type="text" bind:value={coffre} class="h-11 rounded-xl border bg-background px-3 text-base" />
+      <label class="grid gap-1 text-sm" for="adresse-coffre">Adresse de SilverBullet (liens vers les notes du coffre)
+        <input id="adresse-coffre" type="url" inputmode="url" placeholder="https://<NAS>:9101" bind:value={coffre} class="h-11 min-w-0 rounded-xl border bg-background px-3 text-base" />
       </label>
-      <Button variant="outline" onclick={changerCoffre}>Enregistrer le nom</Button>
+      <Button variant="outline" onclick={changerCoffre}>Enregistrer l'adresse</Button>
     </div>
   </section>
 </div>

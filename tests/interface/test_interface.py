@@ -425,7 +425,7 @@ def test_11_page_variables(page, monde, tmp_path):
     assert "secret-de-test" not in page.get_by_label("Liste des variables").inner_text()
     page.get_by_role("button", name="Afficher la valeur de MAISON_PASSWORD").click()
     assert "secret-de-test-123456" in page.get_by_label("Liste des variables").inner_text()
-    assert "obsidian://open?vault=Maison" in page.get_by_role("link", name="Note dans Obsidian").first.get_attribute("href")
+    assert page.get_by_role("link", name="Note dans le coffre").count() == 0          # 0.22.5 : adresse de SilverBullet pas réglée
     texte = page.get_by_label("Texte à recoller dans Portainer").input_value()           # 0.20 : toujours affiché
     assert texte == "TZ=Europe/Paris\nMAISON_PASSWORD=secret-de-test-123456\n"           # ANCIENNE omise, VEILLE_HEURE facultative absente
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
