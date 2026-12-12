@@ -1016,3 +1016,25 @@ def test_0194_coller_le_homelab_et_le_homelab_avec_ses_valeurs(page):
     assert "secret-colle" not in page.content()
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
+
+
+def test_0227_haut_de_la_fiche_etat_atteignable(page):
+    """0.22.7 : quand les fiches « Connexion » dépassent la hauteur (carnet : 11 services), le haut de la fiche « État »
+    (titre, bloc du conteneur et son « Mettre à jour ») reste atteignable : la fiche part du haut, jamais centrée."""
+    ouvrir_service(page, "Proches", "Répertoire")
+    taille = page.viewport_size
+    page.set_viewport_size({"width": taille["width"], "height": 360})   # force le débordement, PC comme iPhone
+    try:
+        bouton = page.get_by_role("button", name="État", exact=True)
+        bouton.click()
+        page.get_by_role("region", name="Connexion de Répertoire").wait_for()
+        fiche = page.locator(".fiche-etat")
+        mesure = fiche.evaluate(
+            """f => { f.scrollTop = 0; const h = f.querySelector('h1').getBoundingClientRect();
+                      const r = f.getBoundingClientRect();
+                      return {debordement: f.scrollHeight > f.clientHeight + 1, haut_titre: h.top, haut_fiche: r.top}; }""")
+        assert mesure["debordement"], "le test doit faire déborder la fiche"
+        assert mesure["haut_titre"] >= mesure["haut_fiche"] - 1, "le titre de la fiche « État » est coupé en haut"
+        bouton.click()
+    finally:
+        page.set_viewport_size(taille)

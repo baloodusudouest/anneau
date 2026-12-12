@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.22.7 — 12 décembre 2026 (haut de la fiche « État » toujours atteignable)
+
+- **Signalé par Julien** : dans la fiche « État » de Carnet, impossible de trouver « Mettre à jour ». Cause : `.fiche-etat { justify-content: flex-start }` était annulée par la règle `.fiche { justify-content: center }`, de même poids et écrite plus bas. Une fiche centrée plus haute que la zone (carnet : 11 fiches « Connexion » et ses tâches de fond) débordait **au-dessus** du défilement : le titre, la version et le bloc du conteneur (Mettre en veille, Mettre à jour) étaient inatteignables (visibles seulement en dézoomant).
+- Correctif : `.fiche.fiche-etat` (`frontend/src/pages/Anneau.svelte`) : la fiche « État » part du haut et défile.
+- Test d'écran `test_0227_haut_de_la_fiche_etat_atteignable` (PC et iPhone, hauteur réduite pour forcer le débordement) : rouge avant le correctif (titre 36 px au-dessus du haut de la fiche), vert après.
+- Tests : 240 du serveur, 61 d'écran.
+- Jamais essayé sur la vraie installation.
+
 ## 0.22.6 — 12 décembre 2026 (pictogramme « clé » pour la famille Hôte)
 
 - Demandé par Julien : une septième famille sur l'anneau, **Hôte**, qui regroupe les applis de l'accueil des invités (séjours, Gazette, Sillage, Douze points). Les familles se règlent dans `services.yaml` (le fichier du coffre) ; l'Anneau n'apporte que le pictogramme **`cle`** (`frontend/src/lib/icones.js`) : la clé de la chambre remise à l'arrivée. Un fichier qui l'appelle avant cette version garde le pictogramme par défaut (le point).

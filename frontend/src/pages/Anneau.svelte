@@ -412,7 +412,9 @@
   .bouton-grand { padding-inline: 0.7rem !important; }
   .bouton-etat.surveiller { color: var(--braise) !important; border-color: color-mix(in srgb, var(--braise) 60%, var(--border)) !important; }
   .bouton-etat[aria-pressed='true'] { color: #1e1a16 !important; background: var(--braise) !important; }
-  .fiche-etat { justify-content: flex-start; overflow-y: auto; }
+  /* 0.22.7 : `.fiche.fiche-etat` (et pas `.fiche-etat`) : la règle `.fiche` plus bas, de même poids, la recentrait ;
+     une fiche centrée plus haute que la zone débordait au-dessus du défilement (titre et « Mettre à jour » inatteignables). */
+  .fiche.fiche-etat { justify-content: flex-start; overflow-y: auto; }
   .fiche-etat h1 { font-size: 2.6rem; }
   .defauts { margin: 0; padding: 0; list-style: none; color: var(--braise); font-weight: 600; }
   .defauts.vus { color: var(--muted-foreground); font-weight: 400; }
