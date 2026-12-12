@@ -1,6 +1,8 @@
 // Pictogrammes au trait (24 × 24), dessinés pour l'Anneau. Le fichier des services les appelle par leur nom ;
 // un service peut aussi donner l'adresse de sa propre icône (les applis maison le font).
 export const ICONES = {
+  // 0.22.6 : la clé de la chambre remise à l'arrivée (famille Hôte : séjours, Gazette, Sillage, Douze points).
+  cle: '<circle cx="7.5" cy="12" r="3.5"/><circle cx="7.5" cy="12" r="1"/><path d="M11 12h9.5M17 12v3M20 12v2.5"/>',
   personnes: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.3"/><path d="M15.5 14.2a4.5 4.5 0 0 1 5 4.8"/>',
   image: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.5-4.2 3.2 3 2.6-2.4 4.7 4.2"/>',
   lecture: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="m10 9.2 5 2.8-5 2.8z"/>',

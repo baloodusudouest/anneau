@@ -48,6 +48,7 @@ def fichier(base: str) -> str:
 reglages: {{ seuil_disque: 99.8, famille_ha: Maison }}
 familles:
   - {{ nom: Proches, icone: personnes }}
+  - {{ nom: Hôte, icone: cle }}
   - {{ nom: Photos, icone: image }}
   - {{ nom: Médias, icone: lecture }}
   - {{ nom: Maison, icone: maison }}
@@ -60,6 +61,7 @@ machines:
 services:
   - {{ nom: Répertoire, famille: Proches, locale: "{base}/health?s=repertoire", sonde: "{base}/health?s=repertoire", icone: carnet, machine: Grand NAS, depot: repertoire }}
   - {{ nom: Arbre, famille: Proches, locale: "{base}/health?s=arbre", sonde: "{base}/health?s=arbre", icone: arbre, machine: Grand NAS, depot: arbre }}
+  - {{ nom: Séjours, famille: Hôte, locale: "{base}/health?s=sejours", icone: calendrier, machine: Grand NAS }}
   - {{ nom: Photothèque, famille: Photos, locale: "{base}/health?s=phototheque", icone: soleil, machine: Grand NAS }}
   - {{ nom: Numérisation, famille: Photos, locale: "{base}/health?s=numerisation", icone: numerisation, machine: Grand NAS, besoin: Ordinateur de calcul }}
   - {{ nom: Cinéma, famille: Médias, locale: "{base}/health?s=cinema", icone: disque }}

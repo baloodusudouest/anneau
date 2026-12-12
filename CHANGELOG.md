@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.22.6 — 12 décembre 2026 (pictogramme « clé » pour la famille Hôte)
+
+- Demandé par Julien : une septième famille sur l'anneau, **Hôte**, qui regroupe les applis de l'accueil des invités (séjours, Gazette, Sillage, Douze points). Les familles se règlent dans `services.yaml` (le fichier du coffre) ; l'Anneau n'apporte que le pictogramme **`cle`** (`frontend/src/lib/icones.js`) : la clé de la chambre remise à l'arrivée. Un fichier qui l'appelle avant cette version garde le pictogramme par défaut (le point).
+- Le serveur de démonstration a une famille Hôte (service inventé « Séjours ») : l'anneau à sept familles est essayé sur PC et iPhone.
+- Tests : 240 du serveur (`tests/test_icones_js.py`), 59 d'écran (`test_1`, `test_3`, `test_7`, `test_8` : sept familles, 13 services).
+- Jamais essayé sur la vraie installation.
+
 ## 0.22.5 — 29 novembre 2026 (liens vers les notes du coffre : SilverBullet)
 
 - **Liens morts depuis le 18/11** (audit du 29/11/2026) : « Note dans Obsidian » (Réglages › Stack et variables) et « Sa note dans le coffre » (carte de la maison, graphe et liste) ouvraient `obsidian://…`, alors qu'Obsidian est retiré et que le coffre se lit dans SilverBullet. Ils ouvrent maintenant la note dans SilverBullet.

@@ -92,7 +92,7 @@ def ouvrir_service(page, nom_famille, nom):
 
 def test_1_l_anneau_porte_les_familles_en_texte(page):
     attendre_centre(page, "Tout va bien")
-    assert [t.text_content().strip() for t in page.locator("text.famille").all()] == ["Proches", "Photos", "Médias", "Maison", "Collecte", "Machines"]
+    assert [t.text_content().strip() for t in page.locator("text.famille").all()] == ["Proches", "Hôte", "Photos", "Médias", "Maison", "Collecte", "Machines"]   # 0.22.6 : Hôte
     assert page.locator("svg.anneau svg, svg.anneau image").count() == 0             # rien que du texte sur l'anneau
     assert "Dernière vérification il y a" in page.get_by_role("status").first.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth") <= ECRANS[page.ecran]["width"]
@@ -122,7 +122,7 @@ def test_3_un_service_dans_le_cadre_un_autre_a_cote(page, monde):
         barre = page.get_by_role("navigation", name="Familles").bounding_box()
         assert barre["y"] < boite["y"] and barre["height"] < 60                      # les familles sont en ligne, au-dessus
     colonne = page.get_by_role("navigation", name="Familles")
-    assert colonne.get_by_role("button").count() == 7 and colonne.inner_text().strip() == ""   # six familles et les réglages, en icônes
+    assert colonne.get_by_role("button").count() == 8 and colonne.inner_text().strip() == ""   # sept familles et les réglages, en icônes
     assert colonne.get_by_role("button", name="Photos").get_attribute("aria-current") == "true"
     page.get_by_label("Services de Photos").get_by_role("button", name="Numérisation").click()
     fiche = page.get_by_role("region", name="Numérisation")
@@ -252,12 +252,12 @@ def test_7_reglages_recharger_le_fichier(page):
     page.get_by_role("heading", level=1, name="Réglages").wait_for()
     themes = page.get_by_label("Thèmes des réglages")
     services_ = themes.get_by_role("link", name=re.compile("^Services"))
-    services_.filter(has_text="12").wait_for()
+    services_.filter(has_text="13").wait_for()
     services_.click()
     page.get_by_role("heading", level=1, name="Services").wait_for()
-    assert "12 service(s) dans 6 famille(s)" in page.get_by_role("region", name="Fichier des services").inner_text()
+    assert "13 service(s) dans 7 famille(s)" in page.get_by_role("region", name="Fichier des services").inner_text()
     page.get_by_role("button", name="Relire le fichier").click()
-    page.locator("#message", has_text="Fichier relu : 12 service(s).").wait_for()
+    page.locator("#message", has_text="Fichier relu : 13 service(s).").wait_for()
     page.get_by_role("navigation", name="Thèmes").get_by_role("link", name="Maison", exact=True).click()
     page.get_by_role("heading", level=1, name="Maison").wait_for()
     assert "99,8 %" in page.get_by_role("region", name="Disques").inner_text()
@@ -285,13 +285,13 @@ def test_8_reglages_importer_le_fichier(page, monde):
     champ.set_input_files({"name": "services.yaml", "mimeType": "text/yaml", "buffer": "\n".join(lignes).encode()})
     assert "services.yaml" in bloc.get_by_role("group", name="Import à confirmer").inner_text()
     bloc.get_by_role("button", name="Remplacer").click()
-    page.locator("#message", has_text="Fichier importé : 11 service(s).").wait_for()
-    assert "11 service(s) dans 6 famille(s)" in bloc.inner_text()
+    page.locator("#message", has_text="Fichier importé : 12 service(s).").wait_for()
+    assert "12 service(s) dans 7 famille(s)" in bloc.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     # on remet le fichier complet pour l'écran suivant
     champ.set_input_files({"name": "services.yaml", "mimeType": "text/yaml", "buffer": actuel.encode()})
     bloc.get_by_role("button", name="Remplacer").click()
-    page.locator("#message", has_text="Fichier importé : 12 service(s).").wait_for()
+    page.locator("#message", has_text="Fichier importé : 13 service(s).").wait_for()
     assert "services.precedent.yaml" in page.locator("#message").inner_text()
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
