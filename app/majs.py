@@ -263,6 +263,12 @@ class MisesAJour:
             return None, None
         version = tv.get("version") or version_locale
         neuve = tv.get("publiee") if tv.get("publiee") and tv.get("publiee") != version else ""
+        # 0.22.8 (vu le 13/12/2026 : « 0.3.3 → 0.3.0 » sur Racines) : la dernière publiée n'est relue sur GitHub qu'une
+        # fois par heure ; plusieurs versions sorties dans l'heure la laissent plus vieille que celle en service.
+        # Jamais de flèche vers une version plus ancienne : seulement « nouvelle image publiée ».
+        a, b = cle_version(version), cle_version(neuve)
+        if neuve and (a is None or b is None or b <= a):
+            neuve = ""
         phrase = f"{version} → {neuve}" if version and neuve else "nouvelle image publiée"
         return {**base, "sorte": "maj", "version": version, "version_neuve": neuve, "phrase": phrase,
                 "empreinte_neuve": distante}, None

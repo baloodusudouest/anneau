@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.22.8 — 13/12/2026 — jamais de flèche vers une version plus ancienne
+
+- Vu sur la vraie installation : « 0.3.3 → 0.3.0 » sur la ligne de mise à jour de Racines. La dernière version publiée
+  n'est relue sur GitHub qu'une fois par heure ; quatre versions sorties dans l'heure la laissaient plus vieille que
+  celle en service. L'image installée était bien la plus récente (la mise à jour se décide par l'empreinte).
+- `majs._examiner` : quand la version connue comme publiée n'est pas plus récente que celle en service, la ligne dit
+  « nouvelle image publiée » au lieu d'une flèche. Test `test_0228_jamais_de_fleche_vers_une_version_plus_ancienne`.
+
 ## 0.22.7 — 12 décembre 2026 (haut de la fiche « État » toujours atteignable)
 
 - **Signalé par Julien** : dans la fiche « État » de Carnet, impossible de trouver « Mettre à jour ». Cause : `.fiche-etat { justify-content: flex-start }` était annulée par la règle `.fiche { justify-content: center }`, de même poids et écrite plus bas. Une fiche centrée plus haute que la zone (carnet : 11 fiches « Connexion » et ses tâches de fond) débordait **au-dessus** du défilement : le titre, la version et le bloc du conteneur (Mettre en veille, Mettre à jour) étaient inatteignables (visibles seulement en dézoomant).

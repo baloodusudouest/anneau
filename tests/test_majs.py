@@ -347,3 +347,17 @@ def test_arrete_sans_include_stopped(client, monde):
     o = lignes(client)["dormeur"]["ordre"]
     assert o["etat"] == "echec" and "INCLUDE_STOPPED" in o["phrase"]
     assert p.conteneurs["dormeur"]["Image"] == avant and p.etat("dormeur") == "exited"
+
+
+def test_0228_jamais_de_fleche_vers_une_version_plus_ancienne(tmp_path, monde):
+    """Vu le 13/12/2026 : « 0.3.3 → 0.3.0 » (dernière publiée relue sur GitHub une fois par heure seulement)."""
+    import asyncio
+    p, reg = monde
+    portainer = conteneurs.Portainer(URL, CLE, transport=p.transport())
+    m = majs.MisesAJour(tmp_path, portainer, watchtower=None, registres=registres.Registres(reg.transport()))
+    fichier = services.comprendre(FICHIER)
+    cle = m._tuile("dime", fichier, m.synology).cle
+    asyncio.run(m.verifier(fichier, [{"cle": cle, "version": "0.9.3", "publiee": "0.9.0"}]))
+    assert m.lignes["dime"]["phrase"] == "nouvelle image publiée" and m.lignes["dime"]["version_neuve"] == ""
+    asyncio.run(m.verifier(fichier, [{"cle": cle, "version": "0.9.3", "publiee": "0.10.0"}]))
+    assert m.lignes["dime"]["phrase"] == "0.9.3 → 0.10.0"
