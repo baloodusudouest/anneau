@@ -4,7 +4,8 @@
   // Or : tout répond. Rouge lave : en panne. Bleu spectral : quelque chose à faire. Orange braise (0.12) : à surveiller.
   import { onMount } from 'svelte'
 
-  let { familles = [], etats = {}, ouverte = null, etroit = false, centre = null, onfamille, onservice, onmilieu } = $props()
+  // 0.23 : « traiter » (nombre, null : pas d'icône) et « ontraiter » : l'icône « À traiter » sous le texte du centre
+  let { familles = [], etats = {}, ouverte = null, etroit = false, centre = null, traiter = null, onfamille, onservice, onmilieu, ontraiter } = $props()
 
   const C = 400, R = 200, CORPS = 66, CORPS_SERVICE = 38
   const POLICE = '"Tangerine", "Snell Roundhand", cursive'
@@ -114,6 +115,22 @@
     <text x={C} y={C - 6} text-anchor="middle" class="centre-grand {centre.rang}" font-size={etroit ? 66 : 58}>{centre.grand}</text>
     {#if centre.petit}<text x={C} y={C + (etroit ? 34 : 30)} text-anchor="middle" class="centre-petit" font-size={etroit ? 19 : 15}>{centre.petit}</text>{/if}
   {/if}
+  {#if traiter !== null}
+    {@const L = etroit ? 196 : 172}
+    {@const H = etroit ? 50 : 42}
+    {@const Y = C + (etroit ? 64 : 56)}
+    <!-- 0.23 : « À traiter » de l'Anneau et de toutes les applis ; un toucher ouvre l'écran (#/a-traiter) -->
+    <g class="traiter" class:plein={traiter > 0} role="link" tabindex="0" aria-label={traiter ? `À traiter : ${traiter}` : 'À traiter : rien'}
+       onclick={() => ontraiter?.()} onkeydown={(e) => touche(e, () => ontraiter?.())}>
+      <rect x={C - L / 2} y={Y} width={L} height={H} rx={H / 2} />
+      <g transform="translate({C - L / 2 + H * 0.42} {Y + H / 2}) scale({H / 42})" aria-hidden="true">
+        <path d="M -10 -1 L -6.5 -9 L 6.5 -9 L 10 -1 L 10 8 L -10 8 Z M -10 -1 L -4 -1 L -2.5 2.5 L 2.5 2.5 L 4 -1 L 10 -1"
+              fill="none" stroke-width="1.8" stroke-linejoin="round" />
+      </g>
+      <text x={C - L / 2 + H * 0.86} y={Y + H / 2} dominant-baseline="central" class="traiter-mot" font-size={etroit ? 19 : 16}>À traiter</text>
+      <text x={C + L / 2 - H * 0.45} y={Y + H / 2} dominant-baseline="central" text-anchor="end" class="traiter-nombre" font-size={etroit ? 22 : 19}>{traiter || '0'}</text>
+    </g>
+  {/if}
 </svg>
 
 <style>
@@ -140,6 +157,17 @@
   .centre-grand { fill: url(#or); }
   .centre-grand.faire { fill: url(#spectre); }
   .centre-petit { font-family: var(--font-sans); font-weight: 400; fill: #9adfff; }
+  .traiter { cursor: pointer; }
+  .traiter rect { fill: color-mix(in srgb, var(--card) 88%, transparent); stroke: var(--border); stroke-width: 1.2; }
+  .traiter path { stroke: var(--muted-foreground); }
+  .traiter-mot { font-family: var(--font-sans); font-weight: 500; fill: var(--muted-foreground); }
+  .traiter-nombre { font-family: var(--font-sans); font-weight: 600; fill: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .traiter.plein rect { stroke: color-mix(in srgb, var(--app) 70%, var(--border)); }
+  .traiter.plein path { stroke: var(--app); }
+  .traiter.plein .traiter-mot { fill: var(--foreground); }
+  .traiter.plein .traiter-nombre { fill: var(--app); }
+  .traiter:hover rect, .traiter:focus-visible rect { stroke: var(--or-vif); }
+  .traiter:focus { outline: none; }
   .monte { opacity: 0; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease; }
   .monte.la { opacity: 1; }
   @keyframes braise { 50% { filter: drop-shadow(0 0 8px rgb(255 110 30)) drop-shadow(0 0 22px rgb(255 60 0 / 0.6)); } }

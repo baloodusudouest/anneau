@@ -28,7 +28,7 @@
   import Demarrer from '$lib/Demarrer.svelte'
   import { Button } from '$lib/components/ui/button/index.js'
 
-  let { ondeconnecte, onreglages } = $props()
+  let { ondeconnecte, onreglages, page = 'anneau' } = $props()     // 0.23 : page « a-traiter » : l'écran À traiter
   let e = $state(null)               // l'état rendu par l'Anneau
   let erreur = $state('')
   let ouverte = $state(null)         // clé de la famille dépliée
@@ -66,7 +66,26 @@
   // 0.12 : la veille de l'Anneau est-elle arrêtée ? Le serveur le dit ; si l'API ne répond plus, le navigateur le calcule
   // à partir de la dernière boucle connue (pas avant : l'horloge du navigateur peut différer de celle du serveur).
   const veilleArretee = $derived(!!e?.veille && (e.veille.arretee || (!!erreur && tic - new Date(e.veille.derniere).getTime() > 600000)))
-  const nbChoses = $derived(nbFaire + aTraiter.length)
+  const nbChoses = $derived(nbFaire)       // 0.23 : « À traiter » a son icône au centre et son écran
+  const nbTraiter = $derived(aTraiter.length + (e?.a_traiter_applis || 0))
+
+  // ── 0.23 : écran « À traiter » (#/a-traiter) : ceux de l'Anneau, puis chaque tuile de chaque appli ──
+  let tout = $state(null)
+  let toutErreur = $state('')
+  let toutLecture = $state(false)
+  async function lireTout(frais = false) {
+    toutLecture = true
+    toutErreur = ''
+    try { tout = await api.get('/api/a-traiter' + (frais ? '?frais=1' : '')) } catch (x) { toutErreur = x.message } finally { toutLecture = false }
+  }
+  $effect(() => { if (page === 'a-traiter') lireTout() })
+  const serviceDe = (cle) => familles.flatMap((f) => f.services).find((s) => s.cle === cle)
+  const urlTuile = (a, x) => {
+    const s = serviceDe(a.cle)
+    try { const u = new URL(s.adresse); u.search = ''; u.hash = x.lien.slice(1); return u.href } catch { return '' }
+  }
+  // un nouvel onglet par toucher, sur la tuile de l'appli (choix de Julien)
+  const ouvrirTuile = (a, x) => { const u = urlTuile(a, x); if (u) window.open(u, '_blank', 'noopener') }
   // l'état écrit sur l'anneau : la panne passe devant ce qui est à faire
   const etats = $derived(Object.fromEntries(familles.map((f) => [f.cle, f.etat === 'panne' ? 'panne' : aFaire.some((x) => x.famille === f.nom) ? 'faire' : f.etat === 'inconnu' ? 'inconnu' : ''])))
   const centre = $derived(!e ? null
@@ -263,7 +282,71 @@
     </section>
   </div>
   {/if}
-  {#if !leService}
+  {#if !leService && page === 'a-traiter'}
+  <!-- ───────────── 0.23 : À traiter (Anneau, puis chaque appli) ───────────── -->
+  <div class="ecran-traiter">
+    <header>
+      <a class="retour-anneau" href="#/" aria-label="Revenir à l'anneau">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        L'anneau
+      </a>
+      <h1 class="plume">À traiter</h1>
+      <button type="button" class="lien relire" disabled={toutLecture} onclick={() => lireTout(true)}>{toutLecture ? 'Lecture…' : 'Relire'}</button>
+    </header>
+    {#if toutErreur}<p class="text-sm" role="alert">{toutErreur}</p>{/if}
+    {#if tout === null}
+      <p class="text-sm text-muted-foreground" role="status">Lecture des applis…</p>
+    {:else}
+      {#if aTraiter.length}
+        <section class="groupe" aria-labelledby="traiter-anneau">
+          <h2 id="traiter-anneau"><span>L'Anneau</span><span class="nombre">{aTraiter.length}</span></h2>
+          <ul class="lignes">
+            {#each aTraiter as x (x.cle)}
+              <li>
+                <span>{x.phrase}{#if x.detail}<small>{x.detail}</small>{/if}</span>
+                {#if x.sorte === 'veille-revenue'}
+                  <span class="choix">
+                    <button type="button" class="lien" onclick={() => revenue(x, true)} aria-label={'Remettre en veille : ' + x.nom}>Remettre en veille</button>
+                    <button type="button" class="lien" onclick={() => revenue(x, false)} aria-label={'La laisser allumée : ' + x.nom}>La laisser allumée</button>
+                  </span>
+                {:else}
+                <button type="button" class="lien" onclick={() => (location.hash = x.cle === 'export-variables' ? '#/reglages/stack/exports' : '#/reglages/sauvegardes')} aria-label={'Voir : ' + x.phrase}>Voir</button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          {#if traiteMsg}<p class="text-sm text-destructive" role="alert">{traiteMsg}</p>{/if}
+        </section>
+      {/if}
+      {#each tout.applis as a (a.cle)}
+        <section class="groupe" aria-labelledby={'traiter-' + a.cle}>
+          <h2 id={'traiter-' + a.cle}><span>{a.nom}</span><span class="nombre">{a.total}</span></h2>
+          <div class="tuiles">
+            {#each a.tuiles as x (x.id)}
+              <button type="button" class="tuile" disabled={!urlTuile(a, x)} onclick={() => ouvrirTuile(a, x)}
+                      aria-label={`${a.nom}, ${x.nom} : ${x.nombre}. S'ouvre dans un nouvel onglet`}>
+                <span class="tuile-nom">{x.nom}</span><span class="tuile-nombre">{x.nombre}</span>
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/each}
+      {#if tout.ferme}
+        <p class="avis">ANNEAU_CLE est vide dans la stack : l'Anneau ne lit pas l'« À traiter » des applis.</p>
+      {/if}
+      {#if tout.defauts.length}
+        <section class="groupe defauts" aria-label="Applis non lues">
+          <h2><span>Non lues</span><span class="nombre">{tout.defauts.length}</span></h2>
+          <ul class="lignes">{#each tout.defauts as d (d.cle)}<li><span>{d.phrase}</span></li>{/each}</ul>
+        </section>
+      {/if}
+      {#if !aTraiter.length && !tout.applis.length && !tout.ferme}
+        <p class="vide">Rien à traiter : toutes les applis sont à jour.</p>
+      {/if}
+      {#if tout.le}<p class="frais">Applis relues il y a {duree(tout.le, tic)}.</p>{/if}
+    {/if}
+  </div>
+  {:else if !leService}
   <!-- ───────────── L'anneau ───────────── -->
   <div class="accueil">
     <!-- 0.19 : raccourci vers Réglages › Maison (carte, disques, pannes closes), à côté de la roue -->
@@ -274,7 +357,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 7.500h6M15 7.500h4M5 16.500h3M12 16.500h7" /><circle cx="13" cy="7.500" r="2" /><circle cx="10" cy="16.500" r="2" /></svg>
     </button>
     <div class="rond">
-      <Cercle {familles} {etats} {ouverte} {etroit} {centre} onfamille={deplier} onservice={(s) => toucher(familleOuverte, s)} onmilieu={onglet} />
+      <Cercle {familles} {etats} {ouverte} {etroit} {centre} traiter={e ? nbTraiter : null} ontraiter={() => (location.hash = '#/a-traiter')} onfamille={deplier} onservice={(s) => toucher(familleOuverte, s)} onmilieu={onglet} />
       {#if etroit && familleOuverte}
         <div class="dessous" aria-label={'Services de ' + familleOuverte.nom}>
           <h2 class="plume">{familleOuverte.nom}</h2>
@@ -331,28 +414,7 @@
           </ul>
         </section>
       {/if}
-      {#if aTraiter.length}
-        <section class="rang traiter" aria-label="À traiter">
-          <h2><span>À traiter</span><span>{aTraiter.length}</span></h2>
-          <ul>
-            {#each aTraiter as x (x.cle)}
-              <li>
-                <span>{x.phrase}{#if x.detail}<small>{x.detail}</small>{/if}</span>
-                {#if x.sorte === 'veille-revenue'}
-                  <span class="choix">
-                    <button type="button" class="lien" onclick={() => revenue(x, true)} aria-label={'Remettre en veille : ' + x.nom}>Remettre en veille</button>
-                    <button type="button" class="lien" onclick={() => revenue(x, false)} aria-label={'La laisser allumée : ' + x.nom}>La laisser allumée</button>
-                  </span>
-                {:else}
-                <button type="button" class="lien" onclick={() => (location.hash = x.cle === 'export-variables' ? '#/reglages/stack/exports' : '#/reglages/sauvegardes')} aria-label={'Voir : ' + x.phrase}>Voir</button>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-          {#if traiteMsg}<p class="text-sm text-destructive" role="alert">{traiteMsg}</p>{/if}
-        </section>
-      {/if}
-      {#if !pannes.length && !surveiller.length && !nbFaire && !aTraiter.length && e.fraicheur.sonde}
+      {#if !pannes.length && !surveiller.length && !nbFaire && e.fraicheur.sonde}
         <p class="text-sm text-muted-foreground">Rien à signaler. Touche une famille pour voir ses services.</p>
       {/if}
     </div>
@@ -385,6 +447,31 @@
   .frais { font-size: 0.8rem; color: var(--muted-foreground); text-align: center; }
   @media (min-width: 900px) { .frais { text-align: left; } }
   .avis { font-size: 0.85rem; border: 1px solid var(--border); border-radius: 0.9rem; padding: 0.6rem 0.9rem; color: var(--muted-foreground); }
+  /* ── 0.23 : écran « À traiter » ── */
+  .ecran-traiter { display: grid; gap: 1rem; align-content: start; min-height: 100dvh; width: 100%; max-width: 52rem; margin: 0 auto;
+                   padding: calc(0.75rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  .ecran-traiter header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+  .ecran-traiter h1 { font-size: 2.6rem; margin: 0; }
+  .retour-anneau { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.85rem; border: 1px solid var(--border); border-radius: 9999px;
+                   color: var(--muted-foreground); font-size: 0.9rem; text-decoration: none; }
+  .retour-anneau:hover { color: var(--foreground); }
+  .relire { min-height: 2.75rem; }
+  .groupe { border: 1px solid var(--border); border-radius: 1rem; padding: 0.85rem 0.95rem; background: var(--card); min-width: 0; }
+  .groupe h2 { display: flex; justify-content: space-between; margin: 0 0 0.65rem; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; color: var(--app); }
+  .groupe.defauts h2 { color: var(--muted-foreground); }
+  .groupe .nombre { font-variant-numeric: tabular-nums; }
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.6rem; }
+  .tuile { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-height: 5.25rem; padding: 0.7rem 0.85rem; text-align: left;
+           border: 1px solid var(--border); border-radius: 0.85rem; background: color-mix(in srgb, var(--background) 60%, var(--card)); color: var(--foreground); min-width: 0; }
+  .tuile:hover:not(:disabled) { border-color: var(--or-vif); }
+  .tuile:disabled { opacity: 0.55; cursor: not-allowed; }
+  .tuile-nom { font-size: 0.85rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+  .tuile-nombre { font-size: 1.9rem; font-weight: 600; line-height: 1; color: var(--app); font-variant-numeric: tabular-nums; }
+  .lignes { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+  .lignes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 0.75rem; font-size: 0.9rem; min-width: 0; }
+  .lignes li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .lignes small { display: block; color: var(--muted-foreground); }
+  .vide { color: var(--muted-foreground); text-align: center; padding: 2rem 0; }
   .rang { border: 1px solid var(--border); border-radius: 1rem; padding: 0.8rem 0.95rem; background: var(--card); }
   .rang h2 { display: flex; justify-content: space-between; margin: 0 0 0.55rem; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
   .rang.panne h2 { color: var(--lave); }
@@ -425,8 +512,6 @@
   .taches small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 0.8rem; }
   .taches small.message { color: var(--foreground); overflow-wrap: anywhere; }
   .taches tr.defaut td { color: var(--braise); }
-  .rang.traiter { border-color: color-mix(in srgb, var(--app) 45%, var(--border)); }
-  .rang.traiter h2 { color: var(--app); }
   .choix { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; justify-content: flex-end; }
   .rang ul { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
   .rang li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }

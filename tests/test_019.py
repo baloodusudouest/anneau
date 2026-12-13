@@ -154,7 +154,7 @@ def test_config_lit_la_variable_de_secours(monkeypatch):
 ROUTES = {
     ("GET", "/health"): "public", ("GET", "/api/session"): "public", ("POST", "/api/connexion"): "public",
     ("POST", "/api/ha/etat"): "public", ("POST", "/api/deconnexion"): "chez-soi",
-    ("GET", "/api/https"): "lecture", ("GET", "/api/etat"): "lecture",
+    ("GET", "/api/https"): "lecture", ("GET", "/api/etat"): "lecture", ("GET", "/api/a-traiter"): "lecture",
     ("POST", "/api/reveil/{cle}"): "ailleurs",
     ("GET", "/api/veille"): "lecture", ("POST", "/api/veille/{cle}"): "ailleurs",
     ("POST", "/api/veille/{cle}/laisser"): "chez-soi",

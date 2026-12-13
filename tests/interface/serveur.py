@@ -190,6 +190,11 @@ def main_() -> None:
     ]
 
     async def lire_fiches(methode, url, cle):
+        if url.endswith("/api/maison/a-traiter"):       # 0.23 (contrat 4) : deux tuiles, une à zéro (pas montrée)
+            return 200, {"contrat": 1, "lien": "#/a-traiter", "total": 5, "le": "2026-12-13T14:00:00+00:00",
+                         "tuiles": [{"id": "doublons", "nom": "Doublons", "nombre": 3},
+                                    {"id": "dates", "nom": "Dates différentes", "nombre": 2},
+                                    {"id": "noms", "nom": "Noms à séparer", "nombre": 0}]}
         if url.endswith("/verifier"):
             id_ = url.rsplit("/", 2)[-2]
             f = next(x for x in fiches_demo if x["id"] == id_)

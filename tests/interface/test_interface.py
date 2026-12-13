@@ -326,12 +326,12 @@ def test_9_reglages_sauvegarde_et_tuile_a_traiter(page, monde):
     page.locator("#message-restaurer", has_text="restaurés").wait_for()
     assert page.get_by_label("Heure de la collecte").input_value() == "04:10"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    # la tuile « Sauvegarde ratée », en or, mène aux Réglages
+    # la tuile « Sauvegarde ratée » mène aux Réglages ; 0.23 : elle est sur l'écran « À traiter » (icône du centre)
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
-    tuile = page.get_by_role("region", name="À traiter")
+    page.get_by_role("link", name=re.compile("^À traiter")).first.click()
+    tuile = page.get_by_role("region", name="L'Anneau")
     assert "Sauvegarde ratée" in tuile.inner_text() and "2 appli(s) non lue(s) : Arbre, Répertoire" in tuile.inner_text()
-    assert "Tout va bien" in page.locator("svg.anneau").text_content()                # pas une panne
     assert page.evaluate("document.documentElement.scrollWidth") <= ECRANS[page.ecran]["width"]
     tuile.get_by_role("button", name="Voir : Sauvegarde ratée").click()
     page.get_by_role("heading", level=1, name="Sauvegardes").wait_for()
@@ -1038,3 +1038,31 @@ def test_0227_haut_de_la_fiche_etat_atteignable(page):
         bouton.click()
     finally:
         page.set_viewport_size(taille)
+
+
+def test_023_a_traiter_des_applis(page):
+    """0.23 (contrat 4) : l'icône « À traiter » du centre ouvre l'écran ; chaque tuile de chaque appli s'y trouve ;
+    un toucher ouvre l'appli dans un nouvel onglet, sur la tuile (« #/a-traiter?tuile=<id> »)."""
+    page.goto(page.url.split("#")[0] + "#/")
+    page.reload()
+    page.get_by_role("link", name=re.compile("^À traiter")).first.wait_for()
+    import os
+    if os.environ.get("CAPTURES"):
+        page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-centre-{page.ecran}.png")
+    page.get_by_role("link", name=re.compile("^À traiter")).first.click()
+    page.wait_for_url(re.compile("#/a-traiter$"))
+    page.get_by_role("heading", name="À traiter").wait_for()
+    groupe = page.get_by_role("region", name="Répertoire")
+    tuile = groupe.get_by_role("button", name=re.compile("^Répertoire, Doublons : 3"))
+    tuile.wait_for()
+    assert groupe.get_by_role("button", name=re.compile("Noms à séparer")).count() == 0      # nombre 0 : pas montrée
+    with page.expect_popup() as nouvel:
+        tuile.click()
+    assert "#/a-traiter?tuile=doublons" in nouvel.value.url
+    nouvel.value.close()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+    import os
+    if os.environ.get("CAPTURES"):
+        page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-a-traiter-{page.ecran}.png", full_page=True)
+    page.get_by_role("link", name="Revenir à l'anneau").click()
+    page.wait_for_url(re.compile("#/$"))

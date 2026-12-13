@@ -22,6 +22,7 @@ export const REDIRECTIONS = {
 /** Lit l'adresse : { page: 'anneau' | 'reglages', theme, section } (theme et section vides si absents). */
 export function lireAdresse(hash) {
   const h = REDIRECTIONS[hash] || hash || ''
+  if (/^#\/a-traiter\/?$/.test(h)) return { page: 'a-traiter', theme: '', section: '', adresse: '#/a-traiter' }   // 0.23
   const m = h.match(/^#\/reglages(?:\/([a-z]+))?(?:\/([a-z-]+))?\/?$/)
   if (!m) return { page: 'anneau', theme: '', section: '', adresse: h }
   const t = theme(m[1] || '') ? m[1] : ''

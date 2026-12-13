@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.23.0 — 13/12/2026 — « À traiter » de toutes les applis
+
+- Choix de Julien : au centre de l'anneau, sous « Tout va bien », une icône **À traiter** avec le nombre total (Anneau +
+  applis). Elle ouvre l'écran **À traiter** (`#/a-traiter`) : d'abord ceux de l'Anneau (sauvegarde ratée, appli revenue
+  de veille, avec leurs gestes ; ils quittent l'accueil), puis **chaque tuile de chaque appli**, groupées par appli
+  (nombre > 0 seulement). Un toucher ouvre l'appli **dans un nouvel onglet, sur cette tuile** (`#/a-traiter?tuile=<id>`).
+- Lecture côté serveur (`app/atraiter.py`, contrat 4, socle 0.14.0) : `GET <appli>/api/maison/a-traiter` avec
+  `ANNEAU_CLE`, toutes les 10 minutes dans la veille et à l'ouverture de l'écran (au plus une fois par minute ;
+  « Relire » force). Applis éteintes ou en veille : pas lues ; 404 : pas d'écran « À traiter », rien de montré ;
+  refus ou silence : liste « Non lues ». Lien refait par l'Anneau, jamais repris tel quel.
+- `GET /api/a-traiter` ; `/api/etat` donne `a_traiter_applis`. « N choses à faire » au centre ne compte plus « À traiter ».
+- maison.py 0.12.0. `tests/test_023.py`, test d'écran `test_023_a_traiter_des_applis`.
+
 ## 0.22.8 — 13/12/2026 — jamais de flèche vers une version plus ancienne
 
 - Vu sur la vraie installation : « 0.3.3 → 0.3.0 » sur la ligne de mise à jour de Racines. La dernière version publiée

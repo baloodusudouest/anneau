@@ -47,7 +47,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 import time
 
-from . import carte, conteneurs, fiches, maison, majs, registres, reveil as reveils, sauvegardes, stack, versions
+from . import atraiter, carte, conteneurs, fiches, maison, majs, registres, reveil as reveils, sauvegardes, stack, versions
 
 from . import __version__
 from .auth import COMMUN, DUREE, Sessions, en_https
@@ -153,6 +153,8 @@ async def _ronde(veille: Veille, periode: int) -> None:
                 await un_tour(veille)
         except Exception:                          # une ronde ratée ne doit jamais arrêter la veille
             log.exception("Ronde de sonde interrompue")
+        if _collecte().age() >= atraiter.PERIODE:   # 0.23 : « À traiter » des applis, relu toutes les 10 min
+            asyncio.get_running_loop().create_task(_relire_a_traiter())
         c = ETAT.get("conteneurs")
         m = ETAT.get("majs")
         rp = ETAT.get("reveil_pc")                  # 0.19 : un réveil en cours presse aussi la ronde
@@ -164,6 +166,24 @@ async def _ronde(veille: Veille, periode: int) -> None:
         reveil.clear()
         with suppress(asyncio.TimeoutError):       # 0.17 : un ordre réveille la ronde (relecture tout de suite)
             await asyncio.wait_for(reveil.wait(), timeout=attente)
+
+
+def _collecte() -> atraiter.Collecte:
+    if "collecte_a_traiter" not in ETAT:
+        ETAT["collecte_a_traiter"] = atraiter.Collecte()
+    return ETAT["collecte_a_traiter"]
+
+
+async def _relire_a_traiter() -> None:
+    """0.23 (contrat 4) : relit l'« À traiter » de chaque appli maison allumée, avec ANNEAU_CLE, côté serveur."""
+    v = ETAT.get("veille")
+    if v is None:
+        return
+    try:
+        await _collecte().lire(fiches.cibles(v.fichier, APPLI), maison.cle_anneau(), set(v.eteints or ()),
+                               lire=ETAT.get("lire_fiches"))
+    except Exception:                              # noqa: BLE001 — une lecture ratée n'arrête rien
+        log.exception("Lecture des « À traiter » des applis interrompue")
 
 
 async def _relire_carte(cfg: Config) -> None:
@@ -702,7 +722,17 @@ def etat(request: Request):
             b = tuiles.get(t.besoin) if t is not None and t.besoin else None          # 0.19 : « besoin: Pc de calcul »
             s["besoin"] = {"cle": b.cle, "nom": b.nom, "reveil": _vue_reveil(b, seule)} if b is not None else None
     m = ETAT.get("majs")                                         # 0.18 : applis de la stack à mettre à jour
-    return {**e, "a_traiter": _a_traiter(), "version": __version__, "majs": m.vue(seule) if m is not None else None}
+    return {**e, "a_traiter": _a_traiter(), "version": __version__, "majs": m.vue(seule) if m is not None else None,
+            "a_traiter_applis": _collecte().vue(maison.cle_anneau())["total"]}      # 0.23 : nombre de l'icône du centre
+
+
+@app.get("/api/a-traiter")
+async def a_traiter_tout(frais: int = 0):
+    """0.23 : l'écran « À traiter » : ceux de l'Anneau (en premier), puis chaque tuile de chaque appli. Relu si la
+    dernière lecture a plus d'une minute (ou tout de suite avec ?frais=1)."""
+    if frais or _collecte().age() >= atraiter.FRAIS:
+        await _relire_a_traiter()
+    return {"anneau": _a_traiter(), **_collecte().vue(maison.cle_anneau())}
 
 
 # ================================================================ réveil du PC (0.19 : webhook de Home Assistant)

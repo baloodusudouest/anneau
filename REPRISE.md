@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (13/12/2026) — 0.23.0 : écran « À traiter » de toutes les applis (contrat 4) : `app/atraiter.py` (`Collecte`, `lire_une`, `_tuiles`), `_relire_a_traiter` dans la ronde (10 min), `GET /api/a-traiter`, `a_traiter_applis` dans `/api/etat` ; écran dans `pages/Anneau.svelte` (prop `page`, `#/a-traiter` dans `lireAdresse`), icône dans `lib/Cercle.svelte` (`traiter`, `ontraiter`). Applis branchées le 13/12/2026 : voir le coffre. Jamais essayé sur la vraie installation.
+
 ## État (13/12/2026) — 0.22.8 : `majs._examiner` ne montre plus « version → plus ancienne » (dernière publiée relue une fois par heure) : « nouvelle image publiée ». Test `test_0228_jamais_de_fleche_vers_une_version_plus_ancienne`. Jamais essayé sur la vraie installation.
 
 ## État (12/12/2026) — 0.22.7 : fiche « État » qui part du haut (`.fiche.fiche-etat` dans `pages/Anneau.svelte` ; la règle `.fiche` centrée, de même poids et plus bas, l'annulait : titre et « Mettre à jour » inatteignables quand les fiches dépassent). Test `test_0227_haut_de_la_fiche_etat_atteignable`. Piège : toute règle qui doit l'emporter sur `.fiche` doit être plus spécifique ou écrite après. Jamais essayé sur la vraie installation.

@@ -45,7 +45,7 @@
   {#if ou.page === 'reglages'}
     <Reglages {session} {deconnecter} theme={ou.theme} section={ou.section} ondeconnecte={() => (connecte = false)} />
   {:else}
-    <Anneau ondeconnecte={() => (connecte = false)} onreglages={() => (location.hash = '#/reglages')} />
+    <Anneau page={ou.page} ondeconnecte={() => (connecte = false)} onreglages={() => (location.hash = '#/reglages')} />
   {/if}
   <!-- 0.13 : à l'ouverture (après une connexion, ou premier chargement avec une session valide), ce qui a été mis à jour
        depuis le dernier « Vu » ; montée une seule fois par ouverture, pas à chaque changement de page -->
