@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.23.1 — 13/12/2026 — « À traiter » : seules les applis au socle 0.12.0 sont lues
+
+- Vu par Julien : six applis sans écran « À traiter » (ou pas encore à jour) étaient dites « refusent la clé de
+  l'Anneau ». Leur garde répond 401 à une adresse qu'elle ne connaît pas. L'Anneau ne lit plus que les applis dont le
+  `/health` annonce `version_socle` 0.12.0 ou plus (`atraiter.a_le_contrat`).
+
 ## 0.23.0 — 13/12/2026 — « À traiter » de toutes les applis
 
 - Choix de Julien : au centre de l'anneau, sous « Tout va bien », une icône **À traiter** avec le nombre total (Anneau +

@@ -66,6 +66,18 @@ async def lire_une(cle_tuile: str, nom: str, b: str, cle: str, lire: Lecteur | N
     return {**vide, "etat": "ok", "phrase": "", "tuiles": tuiles, "total": sum(t["nombre"] for t in tuiles)}
 
 
+SOCLE_MIN = (0, 12, 0)           # contrat 4 : une appli plus ancienne n'a pas /api/maison/a-traiter
+
+
+def a_le_contrat(version_socle) -> bool:
+    """0.23.1 : une appli n'est lue que si son /health annonce le socle 0.12.0 ou plus. Sans cela, sa garde répond 401
+    à une adresse qu'elle ne connaît pas, et l'Anneau croyait à une clé refusée (vu par Julien le 13/12/2026)."""
+    try:
+        return tuple(int(x) for x in str(version_socle or "").split(".")[:3]) >= SOCLE_MIN
+    except ValueError:
+        return False
+
+
 class Collecte:
     """Dernière lecture de toutes les applis ; une seule lecture à la fois."""
 

@@ -153,8 +153,10 @@ def main_() -> None:
         if nom is not None:                                # 0.17 : répond si son conteneur tourne
             c = portainer.conteneurs.get(nom)
             return (bool(c and c["State"]["Running"]), 14, None)
-        return (not any(m and m in adresse for m in morts.read_text().split()), 14,
-                next((c for m, c in corps.items() if m in adresse), None))
+        lu = next((c for m, c in corps.items() if m in adresse), None)
+        if "s=repertoire" in adresse or "s=arbre" in adresse:   # 0.23.1 : les applis maison annoncent le socle 0.12.0
+            lu = {"version_socle": "0.12.0", **(lu or {})}
+        return (not any(m and m in adresse for m in morts.read_text().split()), 14, lu)
 
     def horloge() -> float:
         try:

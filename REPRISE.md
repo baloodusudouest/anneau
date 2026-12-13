@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (13/12/2026) — 0.23.1 : `atraiter.a_le_contrat(version_socle)` filtre les applis lues (socle ≥ 0.12.0, lu dans `veille.sante`). Jamais essayé sur la vraie installation.
+
 ## État (13/12/2026) — 0.23.0 : écran « À traiter » de toutes les applis (contrat 4) : `app/atraiter.py` (`Collecte`, `lire_une`, `_tuiles`), `_relire_a_traiter` dans la ronde (10 min), `GET /api/a-traiter`, `a_traiter_applis` dans `/api/etat` ; écran dans `pages/Anneau.svelte` (prop `page`, `#/a-traiter` dans `lireAdresse`), icône dans `lib/Cercle.svelte` (`traiter`, `ontraiter`). Applis branchées le 13/12/2026 : voir le coffre. Jamais essayé sur la vraie installation.
 
 ## État (13/12/2026) — 0.22.8 : `majs._examiner` ne montre plus « version → plus ancienne » (dernière publiée relue une fois par heure) : « nouvelle image publiée ». Test `test_0228_jamais_de_fleche_vers_une_version_plus_ancienne`. Jamais essayé sur la vraie installation.

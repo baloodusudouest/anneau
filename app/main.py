@@ -180,8 +180,9 @@ async def _relire_a_traiter() -> None:
     if v is None:
         return
     try:
-        await _collecte().lire(fiches.cibles(v.fichier, APPLI), maison.cle_anneau(), set(v.eteints or ()),
-                               lire=ETAT.get("lire_fiches"))
+        cibles = {k: c for k, c in fiches.cibles(v.fichier, APPLI).items()          # 0.23.1 : socle ≥ 0.12.0 seulement
+                  if atraiter.a_le_contrat((v.sante.get(k) or {}).get("version_socle"))}
+        await _collecte().lire(cibles, maison.cle_anneau(), set(v.eteints or ()), lire=ETAT.get("lire_fiches"))
     except Exception:                              # noqa: BLE001 — une lecture ratée n'arrête rien
         log.exception("Lecture des « À traiter » des applis interrompue")
 

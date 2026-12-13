@@ -12,6 +12,7 @@ from tests.test_fiches import CLE, FICHIER
 def appel(client, tmp_path, monkeypatch):  # noqa: F811
     (tmp_path / "services.yaml").write_text(FICHIER, encoding="utf-8")
     main.ETAT["veille"].fichier = services.lire(tmp_path / "services.yaml")
+    main.ETAT["veille"].sante.update({"carnet": {"version_socle": "0.12.0"}, "douze-points": {"version_socle": "0.12.0"}})
     main.ETAT.pop("collecte_a_traiter", None)
     monkeypatch.setenv("ANNEAU_CLE", CLE)
     vus = []
@@ -89,3 +90,14 @@ def test_appli_eteinte_pas_lue():
 def test_lien_de_l_appli_refait_jamais_repris():
     t = atraiter._tuiles({"lien": "javascript:alert(1)", "tuiles": [{"id": "a", "nom": "A", "nombre": 2}]})
     assert t[0]["lien"] == "#/a-traiter?tuile=a"
+
+
+def test_appli_d_avant_le_socle_0_12_pas_lue(client, appel):  # noqa: F811
+    """0.23.1 : une appli sans le contrat 4 (socle < 0.12.0, ou /health sans version_socle) n'est pas lue : sa garde
+    répondait 401 et l'Anneau disait « ANNEAU_CLE n'est pas la même »."""
+    main.ETAT["veille"].sante["douze-points"] = {"version_socle": "0.11.1"}
+    main.ETAT["veille"].sante.pop("carnet")
+    client.get("/api/a-traiter?frais=1")
+    assert appel == []
+    assert atraiter.a_le_contrat("0.12.0") and atraiter.a_le_contrat("0.13.2") and not atraiter.a_le_contrat("0.9.0")
+    assert not atraiter.a_le_contrat(None) and not atraiter.a_le_contrat("x")

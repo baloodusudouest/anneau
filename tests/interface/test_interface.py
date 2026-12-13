@@ -1052,8 +1052,9 @@ def test_023_a_traiter_des_applis(page):
     page.get_by_role("link", name=re.compile("^À traiter")).first.click()
     page.wait_for_url(re.compile("#/a-traiter$"))
     page.get_by_role("heading", name="À traiter").wait_for()
-    groupe = page.get_by_role("region", name="Répertoire")
-    tuile = groupe.get_by_role("button", name=re.compile("^Répertoire, Doublons : 3"))
+    # 0.23.1 : Arbre (socle 0.12.0) ; Répertoire annonce le socle 0.9.0 dans un test précédent : il n'est pas lu
+    groupe = page.get_by_role("region", name="Arbre")
+    tuile = groupe.get_by_role("button", name=re.compile("^Arbre, Doublons : 3"))
     tuile.wait_for()
     assert groupe.get_by_role("button", name=re.compile("Noms à séparer")).count() == 0      # nombre 0 : pas montrée
     with page.expect_popup() as nouvel:
