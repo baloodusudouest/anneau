@@ -1,5 +1,26 @@
 # Journal des versions
 
+## 0.24.0 — 19 décembre 2026 (listes repliables)
+
+- Choix de Julien (19/12/2026) : toute liste vit dans un bloc qu'on peut replier (socle 0.15.0, composant `Repliable`) :
+  ouverte au départ jusqu'à 5 éléments, repliée au-delà, sans mémoire de l'état (aucun localStorage). Une liste de
+  pannes ou d'erreurs reste ouverte.
+- Listes passées dans `Repliable` (écran › liste) :
+  - Accueil › En panne (toujours ouverte), À surveiller, À faire quand tu veux ;
+  - À traiter › L'Anneau, Non lues ;
+  - Fiche « État » › Tâches de fond ; fiche d'une appli › Services de l'appli (Connexion) ;
+  - Mis à jour depuis votre dernière visite › Applis mises à jour ;
+  - Réglages › Services › Lignes écartées (ouverte), Versions par tuile ;
+  - Réglages › Connexions › Services joints ;
+  - Réglages › Maison › Volumes, Pannes closes ; carte en liste › une liste par machine (elle s'ouvre quand on choisit
+    un service voisin), panneau d'un service › Ce qui le nourrit, Ce qu'il écrit ou fournit, Ce qu'il échange, Accès ;
+  - Réglages › Sauvegardes › Applis éteintes, Applis non lues (ouverte), Sauvegardes, Réglages par appli, Différences.
+- Laissées telles quelles : l'anneau et ses pastilles, la colonne des familles, les tuiles de « À traiter », la liste des
+  mises à jour (déjà repliée à la main), la liste des variables (déjà pliable), les cases à cocher de « Applis en
+  veille », les exports chiffrés (boutons radio), les fiches communes `FicheService` et `Services` (copie du socle, liste
+  principale de leur écran), la légende de la carte.
+- Tests : `test_024_listes_repliables` (PC et iPhone) ; `test_018` ouvre la liste avant de chercher dans la fiche.
+
 ## 0.23.1 — 13/12/2026 — « À traiter » : seules les applis au socle 0.12.0 sont lues
 
 - Vu par Julien : six applis sans écran « À traiter » (ou pas encore à jour) étaient dites « refusent la clé de

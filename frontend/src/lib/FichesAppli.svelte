@@ -6,6 +6,7 @@
   import { onMount, tick } from 'svelte'
   import { api } from '$lib/api.js'
   import FicheService from '$lib/services/FicheService.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { cle, nom } = $props()
   let r = $state(null)             // { etat, phrase, simule, services }
@@ -64,12 +65,14 @@
   {:else if !services.length}
     <p class="text-sm text-muted-foreground">{nom} ne dépend d'aucun service extérieur.</p>
   {:else if !enTuiles}
-    <ul class="grid gap-3" aria-label={'Services de ' + nom}>
-      {#each services as s (s.id)}
-        <li><FicheService service={s} simule={r.simule} titreNiveau={3} enCours={enCours[s.id] || ''} message={messages[s.id] || ''}
-                          annonce={annonces[s.id] || ''} onverifier={verifier} /></li>
-      {/each}
-    </ul>
+    <Repliable titre={'Services de ' + nom} nombre={services.length}>
+      <ul class="grid gap-3" aria-label={'Services de ' + nom}>
+        {#each services as s (s.id)}
+          <li><FicheService service={s} simule={r.simule} titreNiveau={3} enCours={enCours[s.id] || ''} message={messages[s.id] || ''}
+                            annonce={annonces[s.id] || ''} onverifier={verifier} /></li>
+        {/each}
+      </ul>
+    </Repliable>
   {:else}
     <ul class="grid grid-cols-2 gap-3" aria-label={'Services de ' + nom}>
       {#each services as s (s.id)}

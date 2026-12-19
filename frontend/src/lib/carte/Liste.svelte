@@ -4,6 +4,7 @@
   import Circulation from './Circulation.svelte'
   import { VOYANTS, couleur, indexer } from './modele.js'
   import { lienNote } from '../environnement.js'
+  import Repliable from '$lib/components/Repliable.svelte'
   let { carte, coffre = '' } = $props()      // 0.22.5 : coffre = adresse de SilverBullet
   const idx = $derived(indexer(carte))
   let ouvert = $state('')
@@ -22,8 +23,11 @@
   <button class="choix" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>Seulement en panne</button>
 </div>
 {#each groupes as g (g.id)}
+  {@const contientOuvert = g.services.some((x) => x.id === ouvert)}
   <section class="mb-4" aria-label={g.nom}>
-    <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{g.nom}</h2>
+    <!-- Une machine dont un service vient d'être choisi (clic sur un voisin) s'ouvre : la clé la recrée ouverte. -->
+    {#key g.id + ':' + contientOuvert}
+    <Repliable titre={g.nom} nombre={g.services.length} ouvert={contientOuvert || undefined}>
     <ul class="grid gap-2">
       {#each g.services as s (s.id)}
         <li id={'service-' + s.id} class="rounded-xl border bg-card">
@@ -44,6 +48,8 @@
         </li>
       {/each}
     </ul>
+    </Repliable>
+    {/key}
   </section>
 {/each}
 

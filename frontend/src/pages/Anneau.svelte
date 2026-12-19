@@ -26,6 +26,7 @@
   import Reveil from '$lib/Reveil.svelte'
   import MisesAJour from '$lib/MisesAJour.svelte'
   import Demarrer from '$lib/Demarrer.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'   // 0.24 : toute liste est repliable (socle 0.15.0)
   import { Button } from '$lib/components/ui/button/index.js'
 
   let { ondeconnecte, onreglages, page = 'anneau' } = $props()     // 0.23 : page « a-traiter » : l'écran À traiter
@@ -243,8 +244,8 @@
             {#key leService.cle}<FichesAppli cle={leService.cle} nom={leService.nom} />{/key}
           {/if}
           {#if sa}
+          <Repliable titre="Tâches de fond" nombre={sa.taches.length} class="max-w-[34rem] self-stretch">
           <table class="taches">
-            <caption class="etiquette">Tâches de fond</caption>
             <tbody>
               {#each sa.taches as t (t.nom)}
                 <tr class:defaut={t.type === 'reguliere' && (t.etat === 'en_retard' || t.etat === 'bloquee')}>
@@ -259,6 +260,7 @@
               {/each}
             </tbody>
           </table>
+          </Repliable>
           <p class="text-sm">Copie des bases :
             {#if !sa.copie_base}aucune base à copier{:else if !sa.copie_base.le}pas encore faite{:else}{sa.copie_base.ok ? 'faite' : 'ratée'} il y a {duree(sa.copie_base.le, tic)}{sa.copie_base.bases.length ? ' · ' + sa.copie_base.bases.join(', ') : ''}{sa.copie_base.taille ? ' · ' + octets(sa.copie_base.taille) : ''}{/if}
           </p>
@@ -298,8 +300,8 @@
       <p class="text-sm text-muted-foreground" role="status">Lecture des applis…</p>
     {:else}
       {#if aTraiter.length}
-        <section class="groupe" aria-labelledby="traiter-anneau">
-          <h2 id="traiter-anneau"><span>L'Anneau</span><span class="nombre">{aTraiter.length}</span></h2>
+        <section class="groupe liste" aria-label="L'Anneau">
+          <Repliable titre="L'Anneau" nombre={aTraiter.length}>
           <ul class="lignes">
             {#each aTraiter as x (x.cle)}
               <li>
@@ -315,6 +317,7 @@
               </li>
             {/each}
           </ul>
+          </Repliable>
           {#if traiteMsg}<p class="text-sm text-destructive" role="alert">{traiteMsg}</p>{/if}
         </section>
       {/if}
@@ -335,9 +338,10 @@
         <p class="avis">ANNEAU_CLE est vide dans la stack : l'Anneau ne lit pas l'« À traiter » des applis.</p>
       {/if}
       {#if tout.defauts.length}
-        <section class="groupe defauts" aria-label="Applis non lues">
-          <h2><span>Non lues</span><span class="nombre">{tout.defauts.length}</span></h2>
-          <ul class="lignes">{#each tout.defauts as d (d.cle)}<li><span>{d.phrase}</span></li>{/each}</ul>
+        <section class="groupe liste defauts" aria-label="Applis non lues">
+          <Repliable titre="Non lues" nombre={tout.defauts.length}>
+            <ul class="lignes">{#each tout.defauts as d (d.cle)}<li><span>{d.phrase}</span></li>{/each}</ul>
+          </Repliable>
         </section>
       {/if}
       {#if !aTraiter.length && !tout.applis.length && !tout.ferme}
@@ -381,37 +385,40 @@
 
       {#if pannes.length}
         <section class="rang panne" aria-label="En panne">
-          <h2><span>En panne</span><span>{pannes.length}</span></h2>
-          <ul>
-            {#each pannes as p (p.cle)}
-              <li>
-                <span>{p.phrase}<small>depuis {duree(p.ouverte_le, tic)}{p.famille ? ' · ' + p.famille : ''}{p.prise_en_compte_le ? ' · pris en compte' : ''}</small></span>
-                {#if !p.prise_en_compte_le}<button type="button" class="lien" onclick={() => vue(p)} aria-label={'Pris en compte : ' + p.phrase}>Pris en compte</button>{/if}
-              </li>
-            {/each}
-          </ul>
+          <Repliable titre="En panne" nombre={pannes.length} ouvert={true}>
+            <ul>
+              {#each pannes as p (p.cle)}
+                <li>
+                  <span>{p.phrase}<small>depuis {duree(p.ouverte_le, tic)}{p.famille ? ' · ' + p.famille : ''}{p.prise_en_compte_le ? ' · pris en compte' : ''}</small></span>
+                  {#if !p.prise_en_compte_le}<button type="button" class="lien" onclick={() => vue(p)} aria-label={'Pris en compte : ' + p.phrase}>Pris en compte</button>{/if}
+                </li>
+              {/each}
+            </ul>
+          </Repliable>
         </section>
       {/if}
       {#if surveiller.length}
         <section class="rang surveiller" aria-label="À surveiller">
-          <h2><span>À surveiller</span><span>{surveiller.length}</span></h2>
-          <ul>
-            {#each surveiller as x (x.cle)}
-              <li>
-                <span><b>{x.nom}</b> : {x.phrase}<small>{x.famille}</small></span>
-                <button type="button" class="lien" onclick={() => voirEtat(x)} aria-label={'Voir : ' + x.nom}>Voir</button>
-              </li>
-            {/each}
-          </ul>
+          <Repliable titre="À surveiller" nombre={surveiller.length}>
+            <ul>
+              {#each surveiller as x (x.cle)}
+                <li>
+                  <span><b>{x.nom}</b> : {x.phrase}<small>{x.famille}</small></span>
+                  <button type="button" class="lien" onclick={() => voirEtat(x)} aria-label={'Voir : ' + x.nom}>Voir</button>
+                </li>
+              {/each}
+            </ul>
+          </Repliable>
         </section>
       {/if}
       {#if nbFaire}
         <section class="rang faire" aria-label="À faire quand tu veux">
-          <h2><span>À faire quand tu veux</span><span>{nbFaire}</span></h2>
-          <ul>
-            {#each aFaire as x (x.cle)}<li><span>{x.phrase}{#if x.famille}<small>{x.famille}</small>{/if}</span></li>{/each}
-            {#if majs}<MisesAJour m={majs} {tic} onfait={lire} />{/if}
-          </ul>
+          <Repliable titre="À faire quand tu veux" nombre={nbFaire}>
+            <ul>
+              {#each aFaire as x (x.cle)}<li><span>{x.phrase}{#if x.famille}<small>{x.famille}</small>{/if}</span></li>{/each}
+              {#if majs}<MisesAJour m={majs} {tic} onfait={lire} />{/if}
+            </ul>
+          </Repliable>
         </section>
       {/if}
       {#if !pannes.length && !surveiller.length && !nbFaire && e.fraicheur.sonde}
@@ -458,8 +465,8 @@
   .relire { min-height: 2.75rem; }
   .groupe { border: 1px solid var(--border); border-radius: 1rem; padding: 0.85rem 0.95rem; background: var(--card); min-width: 0; }
   .groupe h2 { display: flex; justify-content: space-between; margin: 0 0 0.65rem; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; color: var(--app); }
-  .groupe.defauts h2 { color: var(--muted-foreground); }
   .groupe .nombre { font-variant-numeric: tabular-nums; }
+  .groupe.liste { border: 0; padding: 0; background: none; }   /* 0.24 : la liste vit dans un Repliable, qui porte sa propre bordure */
   .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.6rem; }
   .tuile { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-height: 5.25rem; padding: 0.7rem 0.85rem; text-align: left;
            border: 1px solid var(--border); border-radius: 0.85rem; background: color-mix(in srgb, var(--background) 60%, var(--card)); color: var(--foreground); min-width: 0; }
@@ -472,12 +479,12 @@
   .lignes li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
   .lignes small { display: block; color: var(--muted-foreground); }
   .vide { color: var(--muted-foreground); text-align: center; padding: 2rem 0; }
-  .rang { border: 1px solid var(--border); border-radius: 1rem; padding: 0.8rem 0.95rem; background: var(--card); }
-  .rang h2 { display: flex; justify-content: space-between; margin: 0 0 0.55rem; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
-  .rang.panne h2 { color: var(--lave); }
-  .rang.faire h2 { color: var(--spectre); }
-  .rang.surveiller { border-color: color-mix(in srgb, var(--braise) 50%, var(--border)); }
-  .rang.surveiller h2 { color: var(--braise); }
+  .rang { min-width: 0; }   /* 0.24 : bordure et en-tête viennent de Repliable */
+  .rang.panne :global(summary .truncate) { color: var(--lave); }
+  .rang.faire :global(summary .truncate) { color: var(--spectre); }
+  .rang.surveiller :global([data-repliable]) { border-color: color-mix(in srgb, var(--braise) 50%, var(--border)); }
+  .rang.surveiller :global(summary .truncate) { color: var(--braise); }
+  .rang :global([data-repliable] > div) { padding: 0.7rem 0.95rem; }
   .rang.surveiller b { font-weight: 600; }
   .bandeau { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(0.55rem + env(safe-area-inset-top)) 1rem 0.55rem; text-align: center; font-size: 0.9rem;
              font-weight: 600; color: #1e1a16; background: var(--braise); }
@@ -506,7 +513,6 @@
   .defauts { margin: 0; padding: 0; list-style: none; color: var(--braise); font-weight: 600; }
   .defauts.vus { color: var(--muted-foreground); font-weight: 400; }
   .taches { width: 100%; max-width: 34rem; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
-  .taches caption { text-align: left; padding-bottom: 0.3rem; }
   .taches th, .taches td { padding: 0.45rem 0.4rem; border-top: 1px solid var(--border); vertical-align: top; }
   .taches th { font-weight: 600; }
   .taches small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 0.8rem; }

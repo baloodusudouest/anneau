@@ -10,6 +10,7 @@
   import { normaliser, differences, libelle } from '$lib/sauvegardes.js'
   import { sensible } from '$lib/environnement.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { ondeconnecte } = $props()
   let fichiers = $state([])          // [{date (identifiant), applis, ratees}], la plus récente d'abord
@@ -118,14 +119,18 @@
         <p class="mt-1 text-sm">{quand(sv.derniere.le)} ({sv.derniere.automatique ? 'automatique' : 'à la demande'}) : {sv.derniere.applis.length} appli(s) lue(s){sv.derniere.applis.length ? ' : ' + sv.derniere.applis.join(', ') : ''}.</p>
         {#if sv.derniere.erreur}<p class="mt-1 text-sm text-destructive" role="alert">Fichier non écrit : {sv.derniere.erreur}</p>{/if}
         {#if Object.keys(sv.derniere.eteintes || {}).length}
-          <ul class="mt-1 list-disc pl-5 text-sm text-muted-foreground" aria-label="Applis éteintes">
-            {#each Object.entries(sv.derniere.eteintes) as [n, raison]}<li class="break-words">{n} : {raison}</li>{/each}
-          </ul>
+          <Repliable class="mt-1" titre="Applis éteintes" nombre={Object.keys(sv.derniere.eteintes).length}>
+            <ul class="list-disc pl-5 text-sm text-muted-foreground" aria-label="Applis éteintes">
+              {#each Object.entries(sv.derniere.eteintes) as [n, raison]}<li class="break-words">{n} : {raison}</li>{/each}
+            </ul>
+          </Repliable>
         {/if}
         {#if Object.keys(sv.derniere.ratees).length}
-          <ul class="mt-1 list-disc pl-5 text-sm" aria-label="Applis non lues">
-            {#each Object.entries(sv.derniere.ratees) as [n, raison]}<li class="break-words"><span class="text-[var(--app)]">{n}</span> : {raison}</li>{/each}
-          </ul>
+          <Repliable class="mt-1" titre="Applis non lues" nombre={Object.keys(sv.derniere.ratees).length} ouvert={true}>
+            <ul class="list-disc pl-5 text-sm" aria-label="Applis non lues">
+              {#each Object.entries(sv.derniere.ratees) as [n, raison]}<li class="break-words"><span class="text-[var(--app)]">{n}</span> : {raison}</li>{/each}
+            </ul>
+          </Repliable>
         {/if}
       {/if}
     </div>
@@ -143,7 +148,8 @@
     <label class="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" bind:checked={seulementChangees} class="size-4 accent-[var(--app)]" /> Seulement les applis qui ont changé
     </label>
-    <ul class="mt-2 grid gap-2" aria-label="Liste des sauvegardes">
+    <Repliable class="mt-2" titre="Sauvegardes" nombre={fichiers.length}>
+    <ul class="grid gap-2" aria-label="Liste des sauvegardes">
       {#each fichiers as f (f.date)}
         {@const n = Object.keys(f.ratees || {}).length}
         <li class="rounded-2xl border bg-card">
@@ -165,7 +171,8 @@
                     <ul class="mt-1 list-disc pl-5">{#each Object.entries(s.ratees) as [k, r] (k)}<li class="break-words"><strong>{nom(k)}</strong>{r ? ` : ${r}` : ''}</li>{/each}</ul>
                   </div>
                 {/if}
-                <ul class="mt-3 grid gap-2">
+                <Repliable class="mt-3" titre="Réglages par appli" nombre={applis(f.date).length}>
+                <ul class="grid gap-2">
                   {#each applis(f.date) as { k, a, d } (k)}
                     <li class="rounded-xl border p-3" aria-label={'Réglages de ' + nom(k)}>
                       <div class="flex flex-wrap items-center gap-2">
@@ -199,12 +206,14 @@
                     <li class="text-sm text-muted-foreground">{seulementChangees ? 'Aucune appli n\'a changé.' : 'Aucune appli dans cette sauvegarde.'}</li>
                   {/each}
                 </ul>
+                </Repliable>
               {/if}
             </div>
           {/if}
         </li>
       {/each}
     </ul>
+    </Repliable>
   {/if}
   <div class="mt-4"><Button variant="outline" onclick={lire}>Relire la liste</Button></div>
 </section>
@@ -223,9 +232,11 @@
     </div>
     {#if diff}
       {#if diff.differences.length}
-        <ul class="mt-3 divide-y text-sm" aria-label="Différences">
-          {#each diff.differences as d}<li class="flex flex-wrap justify-between gap-x-4 py-1.5"><code>{d.cle}</code><span>{d.actuel} → {d.sauve}</span></li>{/each}
-        </ul>
+        <Repliable class="mt-3" titre="Différences" nombre={diff.differences.length}>
+          <ul class="divide-y text-sm" aria-label="Différences">
+            {#each diff.differences as d}<li class="flex flex-wrap justify-between gap-x-4 py-1.5"><code>{d.cle}</code><span>{d.actuel} → {d.sauve}</span></li>{/each}
+          </ul>
+        </Repliable>
         <Button class="mt-3" onclick={restaurer}>Restaurer</Button>
       {:else}
         <p class="mt-3 text-sm">Aucune différence avec les réglages actuels.</p>

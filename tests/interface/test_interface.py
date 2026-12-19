@@ -90,6 +90,14 @@ def ouvrir_service(page, nom_famille, nom):
     page.get_by_role("region", name=nom, exact=True).wait_for()
 
 
+def ouvrir_repliable(zone, titre):
+    """0.24 : une liste de plus de 5 éléments est repliée au départ ; on l'ouvre par un clic sur son en-tête."""
+    d = zone.locator("details[data-repliable]").filter(has=zone.page.locator("summary", has_text=titre)).first
+    if d.get_attribute("open") is None:
+        d.locator("summary").first.click()
+    return d
+
+
 def test_1_l_anneau_porte_les_familles_en_texte(page):
     attendre_centre(page, "Tout va bien")
     assert [t.text_content().strip() for t in page.locator("text.famille").all()] == ["Proches", "Hôte", "Photos", "Médias", "Maison", "Collecte", "Machines"]   # 0.22.6 : Hôte
@@ -802,6 +810,7 @@ def test_018_reglages_connexion_portainer(page):
     page.goto(page.url.split("#")[0] + "#/reglages/connexions")
     page.get_by_role("heading", level=1, name="Connexions").wait_for()
     zone = page.get_by_role("region", name="Connexion", exact=True)
+    ouvrir_repliable(zone, "Services joints")                                        # 0.24 : la liste est repliée au départ
     zone.get_by_text("conteneur:", exact=False).first.wait_for()
     assert "arrêter ou démarrer ce seul conteneur" in zone.inner_text() and "GitHub" in zone.inner_text()
     assert "recréer" not in zone.inner_text()
@@ -1067,3 +1076,27 @@ def test_023_a_traiter_des_applis(page):
         page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-a-traiter-{page.ecran}.png", full_page=True)
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.wait_for_url(re.compile("#/$"))
+
+
+def test_024_listes_repliables(page):
+    """0.24 : une liste de plus de 5 éléments (Réglages › Connexions › Services joints) est repliée au départ, avec son
+    nombre ; un clic sur l'en-tête l'ouvre, un second la referme ; rien n'est gardé après un rechargement."""
+    page.goto(page.url.split("#")[0] + "#/reglages/connexions")
+    page.get_by_role("heading", level=1, name="Connexions").wait_for()
+    zone = page.get_by_role("region", name="Connexion", exact=True)
+    d = zone.locator("details[data-repliable]").filter(has=page.locator("summary", has_text="Services joints")).first
+    d.wait_for()
+    assert int(d.locator("summary [aria-label$='éléments']").text_content()) > 5
+    assert d.get_attribute("open") is None and not d.get_by_role("listitem").first.is_visible()
+    d.locator("summary").click()
+    assert d.get_attribute("open") is not None and d.get_by_role("listitem").first.is_visible()
+    d.locator("summary").click()
+    assert d.get_attribute("open") is None
+    d.locator("summary").click()
+    page.reload()                                                                    # aucune mémoire de l'état
+    d = page.get_by_role("region", name="Connexion", exact=True).locator("details[data-repliable]").first
+    d.wait_for()
+    assert d.get_attribute("open") is None
+    assert not _deborde(page)
+    page.get_by_role("link", name="Revenir à l'anneau").click()
+    page.locator("svg.anneau").wait_for()

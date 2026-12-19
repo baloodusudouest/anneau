@@ -7,6 +7,7 @@
   import { api } from '$lib/api.js'
   import { duree } from '$lib/temps.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
   import Veille from '$lib/reglages/Veille.svelte'
 
   let { ondeconnecte } = $props()
@@ -71,7 +72,9 @@
       {:else}{nbServices} service(s) dans {e.familles.length} famille(s). Modifié il y a {duree(e.fraicheur.fichier_modifie_le)}, relu il y a {duree(e.fraicheur.fichier_lu_le)}.{/if}
     </p>
     {#if e.fraicheur.erreurs.length}
-      <ul class="mt-2 list-disc pl-5 text-sm text-[var(--lave)]" aria-label="Lignes écartées">{#each e.fraicheur.erreurs as l}<li>{l}</li>{/each}</ul>
+      <Repliable class="mt-2" titre="Lignes écartées" nombre={e.fraicheur.erreurs.length} ouvert={true}>
+        <ul class="list-disc pl-5 text-sm text-[var(--lave)]" aria-label="Lignes écartées">{#each e.fraicheur.erreurs as l}<li>{l}</li>{/each}</ul>
+      </Repliable>
     {/if}
     <p class="mt-2 text-sm text-muted-foreground">Importe le <code>services.yaml</code> exporté de la note <em>Tuiles de l'Anneau</em> du coffre : il est vérifié, puis remplace l'actuel, gardé en secours. Il peut aussi se poser à la main dans le dossier de données, puis « Relire le fichier ».</p>
     <input bind:this={champ} id="fichier-services" class="sr-only" type="file" accept=".yaml,.yml,text/yaml,text/plain" aria-label="Choisir un fichier services.yaml" onchange={choisir} />
@@ -100,7 +103,8 @@
     {:else if !vers.tuiles.length}
       <p class="mt-2 text-sm">Aucune version connue pour l'instant : ajoute <code>depot:</code> (ou <code>version_url:</code> pour une tuile tierce) dans le fichier des services.</p>
     {:else}
-      <div class="mt-2 overflow-x-auto">
+      <Repliable class="mt-2" titre="Versions par tuile" nombre={vers.tuiles.length}>
+      <div class="overflow-x-auto">
         <table class="versions w-full text-left text-sm">
           <thead><tr><th scope="col">Tuile</th><th scope="col">En service</th><th scope="col">Dernière publiée</th><th scope="col">Mise à jour le</th></tr></thead>
           <tbody>
@@ -115,6 +119,7 @@
           </tbody>
         </table>
       </div>
+      </Repliable>
     {/if}
   </section>
 

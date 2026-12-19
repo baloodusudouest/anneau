@@ -5,6 +5,7 @@
   import { onMount, tick } from 'svelte'
   import { api } from '$lib/api.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let changements = $state([])
   let erreur = $state('')
@@ -38,11 +39,13 @@
   <div class="voile">
     <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-nouveautes">
       <h2 id="titre-nouveautes" class="plume">Mis à jour depuis votre dernière visite</h2>
-      <ul>
-        {#each changements as c (c.cle + c.le)}
-          <li><b>{c.tuile}</b>{#if c.machine} <small>· {c.machine}</small>{/if} {c.de} → {c.vers} <small>({quand(c.le)})</small></li>
-        {/each}
-      </ul>
+      <Repliable titre="Applis mises à jour" nombre={changements.length} class="w-full">
+        <ul>
+          {#each changements as c (c.cle + c.le)}
+            <li><b>{c.tuile}</b>{#if c.machine} <small>· {c.machine}</small>{/if} {c.de} → {c.vers} <small>({quand(c.le)})</small></li>
+          {/each}
+        </ul>
+      </Repliable>
       {#if erreur}<p class="text-sm" role="alert">{erreur}</p>{/if}
       <Button class="h-11 px-6 text-base" bind:ref={bouton} onclick={vu}>Vu</Button>
     </div>

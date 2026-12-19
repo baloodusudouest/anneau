@@ -12,6 +12,7 @@
   import { Button } from '$lib/components/ui/button/index.js'
   import Graphe from '$lib/carte/Graphe.svelte'
   import Liste from '$lib/carte/Liste.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { ondeconnecte } = $props()
   let vue = $state(null)             // { etat, carte }
@@ -79,12 +80,14 @@
     <h2 class="text-lg font-semibold">Disques</h2>
     <p class="mt-1 text-sm">Un volume est « en panne » à partir de {virgule(e.fraicheur.seuil_disque)} % d'occupation (réglage <code>seuil_disque</code> du fichier des services).</p>
     {#if e.volumes.length}
-      <ul class="mt-2 divide-y text-sm" aria-label="Volumes">
-        {#each e.volumes as v}
-          <li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{v.nom}{v.machine ? ' sur ' + v.machine : ''}</span>
-            <span class={v.etat === 'panne' ? 'text-[var(--lave)]' : 'text-muted-foreground'}>{v.pourcentage == null ? 'inconnu' : virgule(v.pourcentage) + ' %'}{v.etat ? ', ' + v.etat : ''}</span></li>
-        {/each}
-      </ul>
+      <Repliable class="mt-2" titre="Volumes" nombre={e.volumes.length}>
+        <ul class="divide-y text-sm" aria-label="Volumes">
+          {#each e.volumes as v}
+            <li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{v.nom}{v.machine ? ' sur ' + v.machine : ''}</span>
+              <span class={v.etat === 'panne' ? 'text-[var(--lave)]' : 'text-muted-foreground'}>{v.pourcentage == null ? 'inconnu' : virgule(v.pourcentage) + ' %'}{v.etat ? ', ' + v.etat : ''}</span></li>
+          {/each}
+        </ul>
+      </Repliable>
     {:else}
       <p class="mt-2 text-sm text-muted-foreground">{e.fraicheur.ha_attendu ? 'Home Assistant n\'a encore rien envoyé.' : 'Home Assistant n\'est pas encore branché : aucun volume n\'est surveillé.'}</p>
     {/if}
@@ -93,9 +96,11 @@
   <section class="rounded-2xl border bg-card p-5" aria-label="Dernières pannes closes" id="section-pannes" tabindex="-1">
     <h2 class="text-lg font-semibold">Dernières pannes closes</h2>
     {#if e.closes.length}
-      <ul class="mt-2 divide-y text-sm">
-        {#each e.closes as p}<li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{p.phrase}</span><span class="text-muted-foreground">close il y a {duree(p.close_le)}</span></li>{/each}
-      </ul>
+      <Repliable class="mt-2" titre="Pannes closes" nombre={e.closes.length}>
+        <ul class="divide-y text-sm">
+          {#each e.closes as p}<li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{p.phrase}</span><span class="text-muted-foreground">close il y a {duree(p.close_le)}</span></li>{/each}
+        </ul>
+      </Repliable>
     {:else}<p class="mt-1 text-sm text-muted-foreground">Aucune panne close depuis le démarrage.</p>{/if}
   </section>
 </div>

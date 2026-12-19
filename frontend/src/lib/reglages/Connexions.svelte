@@ -6,6 +6,7 @@
   import { api } from '$lib/api.js'
   import { duree } from '$lib/temps.js'
   import FicheService from '$lib/services/FicheService.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { ondeconnecte } = $props()
   let connexions = $state(null)
@@ -35,12 +36,14 @@
   {#if !connexions}<p class="mt-2 text-sm text-muted-foreground">Lecture…</p>
   {:else if connexions.erreur}<p class="mt-2 text-sm text-destructive" role="alert">{connexions.erreur}</p>
   {:else}
-    <ul class="mt-3 grid gap-3" aria-label="Services de l'Anneau">
-      {#each connexions.services as f (f.id)}
-        <li><FicheService service={f} simule={connexions.simule} titreNiveau={3} enCours={enCours[f.id] || ''} message={messages[f.id] || ''}
-                          annonce={annonces[f.id] || ''} onverifier={verifier} /></li>
-      {/each}
-    </ul>
+    <Repliable class="mt-3" titre="Services joints" nombre={connexions.services.length}>
+      <ul class="grid gap-3" aria-label="Services de l'Anneau">
+        {#each connexions.services as f (f.id)}
+          <li><FicheService service={f} simule={connexions.simule} titreNiveau={3} enCours={enCours[f.id] || ''} message={messages[f.id] || ''}
+                            annonce={annonces[f.id] || ''} onverifier={verifier} /></li>
+        {/each}
+      </ul>
+    </Repliable>
   {/if}
 </section>
 

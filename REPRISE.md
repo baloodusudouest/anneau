@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (19/12/2026) — 0.24.0 : listes repliables (socle 0.15.0). `frontend/src/lib/components/Repliable.svelte` copié du socle ; listes de l'accueil, de « À traiter », des fiches, des Réglages (Services, Connexions, Maison, Sauvegardes) et de la carte en liste dans `Repliable` (détail : CHANGELOG). Test `test_024_listes_repliables`. Piège : `Repliable` fixe son état au départ ; pour rouvrir une liste de l'extérieur, recréer le composant avec `{#key}` (voir `carte/Liste.svelte`). Jamais essayé sur la vraie installation (affichage PC et iPhone réels).
+
 ## État (13/12/2026) — 0.23.1 : `atraiter.a_le_contrat(version_socle)` filtre les applis lues (socle ≥ 0.12.0, lu dans `veille.sante`). Jamais essayé sur la vraie installation.
 
 ## État (13/12/2026) — 0.23.0 : écran « À traiter » de toutes les applis (contrat 4) : `app/atraiter.py` (`Collecte`, `lire_une`, `_tuiles`), `_relire_a_traiter` dans la ronde (10 min), `GET /api/a-traiter`, `a_traiter_applis` dans `/api/etat` ; écran dans `pages/Anneau.svelte` (prop `page`, `#/a-traiter` dans `lireAdresse`), icône dans `lib/Cercle.svelte` (`traiter`, `ontraiter`). Applis branchées le 13/12/2026 : voir le coffre. Jamais essayé sur la vraie installation.
