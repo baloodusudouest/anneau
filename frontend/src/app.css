@@ -49,6 +49,19 @@
   --chart-1: var(--app);
 }
 
+/* Échelle commune des tailles de texte (socle 0.13.0), reprise à la 0.25.0 pour les fiches « Connexion » communes
+   (socle 0.17.1) qui l'utilisent. Le reste de l'Anneau garde ses tailles jusqu'à son passage à la charte 0.17.0. */
+@theme {
+  --text-mini: 0.625rem;
+  --text-petit: 0.75rem;
+  --text-secondaire: 0.875rem;
+  --text-courant: 0.9375rem;
+  --text-intertitre: 1.125rem;
+  --text-grand: 1.5rem;
+  --text-titre: 2rem;
+  --text-affiche: 2.5rem;
+}
+
 @theme inline {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-sm: calc(var(--radius) * 0.6);

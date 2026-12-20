@@ -711,6 +711,25 @@ def test_016_fiches_connexion_dans_la_fiche_etat(page):
     bouton.click()
 
 
+def test_025_source_importee_et_reglages_du_lien(page):
+    """0.25.0 (socle 0.17.1) : une source importée montre son contenu et sa date, jamais « Vérifier » ;
+    un service annonce ses réglages du lien par leur nom."""
+    ouvrir_service(page, "Proches", "Répertoire")
+    bouton = page.get_by_role("button", name="État", exact=True)
+    bouton.click()
+    region = page.get_by_role("region", name="Connexion de Répertoire")
+    region.wait_for()
+    region.get_by_role("button", name=re.compile("^Banque d'inspiration")).click()
+    region.get_by_text("412 articles, 2019-2025").wait_for()
+    region.get_by_text("Importé", exact=True).first.wait_for()
+    assert region.get_by_role("button", name="Vérifier").count() == 0
+    region.get_by_role("button", name=re.compile("^Immich")).click()
+    region.get_by_text("Réglages de ce lien, dans Répertoire : Album des scans.").wait_for()
+    assert region.get_by_role("button", name="Vérifier").count() == 1
+    assert not _deborde(page)
+    bouton.click()
+
+
 def _deborde(page) -> bool:
     d = page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
     if d:

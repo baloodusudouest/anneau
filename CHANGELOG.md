@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.25.0 — 20 décembre 2026 (lot 0 de la charte commune : contrat 3 nouvelle forme, sauvegardes 7 jours + mois, trimestre, année)
+
+- **Charte commune 0.17.0, lot 0** (décision du coffre « 2026-12-20 — Charte commune 0-17-0 »). Copie du socle **0.17.1** : `app/maison.py` (signé), `lib/services/FicheService.svelte` et `Services.svelte` (signés), `lib/dates.ts`, `lib/utils.ts` (échelle des tailles déclarée à tailwind-merge) ; échelle des tailles `--text-*` ajoutée à `app.css` pour les fiches communes. Le reste de l'écran de l'Anneau n'est pas encore passé à la charte (rail, boutons, Journal : lot à part).
+- **Fiches « Connexion » des applis, ancienne et nouvelle forme du contrat 3** (`app/fiches.py`, `FichesAppli.svelte`) : une **source importée** (`genre: "source"`) montre son contenu et sa date d'import, voyant plein si importée, **jamais « Vérifier »** ; les **réglages du lien** s'affichent par leur nom (« Réglages de ce lien, dans <appli> : … »), une valeur envoyée par erreur est jetée ; états croisés ramenés à la bonne forme. Une appli d'avant le socle 0.17.1 est lue comme avant.
+- **Sauvegardes des réglages** (`app/sauvegardes.py`, `format.md` § 8, choix de Julien du 20/12/2026) :
+  - les **7 dernières** sauvegardes de nuit (30 avant), qui ne recopient que les applis **dont les réglages ont changé** (ou dont la dernière copie sortirait des 7 jours) : champ `inchangees` ;
+  - une **copie complète du mois, du trimestre et de l'année** (la plus récente de chaque), faite au **premier passage réussi** de la période, une seule copie quand les trois commencent le même jour : champ `complete` ; **10 au plus** ; les 5 dernières faites à la main restent à part, complètes ;
+  - une appli **éteinte ou non lue** cette nuit garde sa dernière copie, **reportée** dans la sauvegarde du jour (champ `reportees`, tuile retrouvée par le champ `tuiles`, ou par son nom pour les sauvegardes d'avant) : elle ne sort jamais des sauvegardes ;
+  - passage à la 0.25.0 : rien d'automatique n'est retiré avant la première copie complète (la première nuit) ; ensuite les anciennes sauvegardes au-delà des 7 dernières sont retirées ;
+  - écran Sauvegardes : « Complète » sur la ligne, chaque appli comparée à **sa** copie précédente (et plus à la sauvegarde d'avant, qui peut ne pas la contenir), phrase de la règle de garde.
+- Tests : `tests/test_025.py` (10), retenue réécrite dans `test_sauvegardes.py`, test d'écran `test_025_source_importee_et_reglages_du_lien` (PC et iPhone). **Jamais essayé sur la vraie installation** : la première nuit sous la 0.25.0 (copie complète, retrait des anciennes), une appli réellement en veille plusieurs jours, une vraie appli au socle 0.17.1 avec une source importée.
+
 ## 0.24.0 — 19 décembre 2026 (listes repliables)
 
 - Choix de Julien (19/12/2026) : toute liste vit dans un bloc qu'on peut replier (socle 0.15.0, composant `Repliable`) :

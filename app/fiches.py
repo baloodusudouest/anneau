@@ -1,4 +1,5 @@
-"""Fiches « Connexion » des applis maison, montrées dans la fiche « État » de l'Anneau (0.16, contrat 3, socle 0.10.0).
+"""Fiches « Connexion » des applis maison, montrées dans la fiche « État » de l'Anneau (0.16, contrat 3, socle 0.10.0 ;
+0.25.0 : lit aussi la forme du socle 0.17.1 : source importée, réglages du lien par leur nom).
 
 L'Anneau lit, à l'ouverture de la fiche seulement (jamais en boucle), GET <appli>/api/maison/services avec sa clé de
 lecture ANNEAU_CLE, et relaie « Vérifier » (POST <appli>/api/maison/services/<id>/verifier). Les deux appels partent
@@ -12,6 +13,7 @@ Bibliothèque standard et httpx seulement.
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Awaitable, Callable
 
 import httpx
@@ -22,7 +24,8 @@ from .sauvegardes import base
 DELAI = 4.0                     # secondes : au-delà, « n'a pas répondu »
 CHEMIN = "/api/maison/services"
 CHAMPS_TEXTE = ("id", "nom", "genre", "cible", "etat", "lit", "ecrit", "reglage", "detail", "verifie_le",
-                "derniere_ecriture")
+                "derniere_ecriture", "contenu", "importe_le")   # 0.25.0 : contenu, importe_le (socle 0.17.1)
+RE_CLE_REGLAGE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 Lecteur = Callable[[str, str, str], Awaitable[tuple[int, object]]]
 
@@ -60,6 +63,20 @@ def _fiche(brute) -> dict | None:
     if f["etat"] not in maison.ETATS_SERVICE:
         f["etat"] = "relie"
     f["detail"] = maison.nettoyer_detail(f["detail"])
+    # 0.25.0 : ancienne et nouvelle forme du contrat 3 (socle 0.17.1). Une source importée ne se vérifie jamais ;
+    # les réglages du lien n'arrivent que par leur nom (une valeur envoyée par erreur est jetée ici).
+    if f["genre"] == "source":
+        if f["etat"] not in ("importe", "vide"):
+            f["etat"] = "importe" if f["importe_le"] else "vide"
+    elif f["etat"] in ("importe", "vide"):
+        f["etat"] = "relie"
+    f["contenu"] = maison.nettoyer_detail(f["contenu"]) if f["genre"] == "source" else None
+    if f["genre"] != "source":
+        f["importe_le"] = None
+    brutes = brute.get("reglages") if isinstance(brute.get("reglages"), list) else []
+    f["reglages"] = [{"cle": r["cle"], "nom": r["nom"][:80]} for r in brutes[:20]
+                     if isinstance(r, dict) and isinstance(r.get("cle"), str) and RE_CLE_REGLAGE.match(r["cle"])
+                     and isinstance(r.get("nom"), str) and r["nom"].strip()]
     gestes = brute.get("gestes") if isinstance(brute.get("gestes"), list) else []
     f["gestes"] = [{"id": str(g.get("id", ""))[:40], "nom": str(g.get("nom", ""))[:40]}
                    for g in gestes[:1] if isinstance(g, dict)]

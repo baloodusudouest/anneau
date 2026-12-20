@@ -291,8 +291,8 @@ def test_retention_manuelles_et_automatiques(tmp_path):
         (d / f"{x}.json").write_text("{}")
     sauvegardes.retention(tmp_path)
     restent = {f.stem for f in d.glob("*.json")}
-    # premières de trimestre (T3 2026 : 2026-08-20 ; T4 : 2026-10-01) ; les 3 derniers trimestres seulement
-    assert restent == set(autos[-30:]) | {"2026-08-20", "2026-10-01"} | set(manuelles[-5:])
+    # 0.25.0 : aucune copie complète encore : les automatiques restent toutes ; 5 dernières à la demande
+    assert restent == set(autos) | set(manuelles[-5:])
 
 
 def test_une_collecte_a_la_demande_ne_remplace_pas_l_automatique(tmp_path, fichier):
@@ -309,19 +309,20 @@ def test_une_collecte_a_la_demande_ne_remplace_pas_l_automatique(tmp_path, fichi
     assert not sauvegardes.identifiant_valide("2026-11-16-05300-manuelle")
 
 
-def test_retention_trimestres(tmp_path):
-    """Les 30 derniers jours, plus la première automatique de chacun des 3 derniers trimestres."""
+def test_retention_copies_completes(tmp_path):
+    """0.25.0 : les 7 dernières, plus la copie complète la plus récente du mois, du trimestre et de l'année."""
     d = tmp_path / "sauvegardes"
     d.mkdir()
     debut, fin = date(2025, 6, 1), date(2026, 11, 16)
     jours = [(debut + timedelta(days=i)).isoformat() for i in range((fin - debut).days + 1)]
     for x in jours:
-        (d / f"{x}.json").write_text("{}")
+        sortes = [k for k, ok in (("mois", x[8:] == "01"), ("trimestre", x[5:] in ("01-01", "04-01", "07-01", "10-01")),
+                                  ("annee", x[5:] == "01-01")) if ok]
+        (d / f"{x}.json").write_text(json.dumps({"applis": {}, "complete": sortes} if sortes else {}))
     sauvegardes.retention(tmp_path)
     restent = {f.stem for f in d.glob("*.json")}
-    attendu = set(jours[-30:]) | {"2026-04-01", "2026-07-01", "2026-10-01"}   # T2, T3 et T4 2026 ; T1 2026 tombe
-    assert restent == attendu
-    assert "2026-01-01" not in restent and "2025-10-01" not in restent
+    assert restent == set(jours[-7:]) | {"2026-11-01", "2026-10-01", "2026-01-01"}
+    assert len(restent) <= 10
 
 
 def test_retention(tmp_path):
@@ -333,7 +334,10 @@ def test_retention(tmp_path):
         (d / f"{x}.json").write_text("{}")
     sauvegardes.retention(tmp_path)
     restent = sorted(f.stem for f in d.glob("*.json"))
-    assert restent == sorted(set(dates[-30:]) | {"2026-08-20", "2026-10-01"})          # premiers de T3 et de T4
+    assert restent == sorted(dates)                # 0.25.0 : rien retiré avant la première copie complète
+    (d / f"{dates[-1]}.json").write_text(json.dumps({"applis": {}, "complete": ["mois", "trimestre", "annee"]}))
+    sauvegardes.retention(tmp_path)
+    assert sorted(f.stem for f in d.glob("*.json")) == sorted(dates[-7:])
 
 
 # ---------------------------------------------------------------- portes pour Restaurer (applis)

@@ -1,5 +1,5 @@
 <script>
-  // 0.16 : les fiches « Connexion » d'une appli maison, dans sa fiche « État » (contrat 3, socle 0.11.0).
+  // 0.16 : les fiches « Connexion » d'une appli maison (0.25.0 : source importée et réglages du lien, socle 0.17.1), dans sa fiche « État » (contrat 3, socle 0.11.0).
   // Lues une fois à l'ouverture (jamais en boucle) par /api/applis/<clé>/services : l'Anneau les demande à l'appli
   // avec ANNEAU_CLE, côté serveur. « Vérifier » est relayé ; aucun geste qui écrit (ils restent dans l'appli).
   // Même règle que dans les applis : de 1 à 3 services, fiches dépliées ; à partir de 4, tuiles puis la fiche.
@@ -20,9 +20,9 @@
   const services = $derived(r?.services ?? [])
   const enTuiles = $derived(services.length > 3)
   const choisi = $derived(services.find((s) => s.id === ouvert) ?? null)
-  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié' }
+  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié', importe: 'Importé', vide: 'Rien d’importé' }
   const voyant = (etat) =>
-    etat === 'repond' ? 'bg-primary' : etat === 'ne_repond_pas' ? 'bg-destructive' : etat === 'relie' ? 'bg-muted-foreground' : 'border-2 border-muted-foreground'
+    etat === 'repond' || etat === 'importe' ? 'bg-primary' : etat === 'ne_repond_pas' ? 'bg-destructive' : etat === 'relie' ? 'bg-muted-foreground' : 'border-2 border-muted-foreground'
 
   async function lire() {
     try { r = await api.get(`/api/applis/${encodeURIComponent(cle)}/services`); erreur = '' } catch (x) { erreur = x.message }
@@ -54,6 +54,12 @@
   onMount(lire)
 </script>
 
+{#snippet lien(s)}
+  {#if s.reglages?.length}
+    <p class="mt-1.5 px-1 text-secondaire text-muted-foreground">Réglages de ce lien, dans {nom} : {s.reglages.map((x) => x.nom).join(', ')}.</p>
+  {/if}
+{/snippet}
+
 <section class="fiches-appli" aria-label={'Connexion de ' + nom}>
   <h2 class="etiquette">Connexion</h2>
   {#if erreur}
@@ -69,7 +75,7 @@
       <ul class="grid gap-3" aria-label={'Services de ' + nom}>
         {#each services as s (s.id)}
           <li><FicheService service={s} simule={r.simule} titreNiveau={3} enCours={enCours[s.id] || ''} message={messages[s.id] || ''}
-                            annonce={annonces[s.id] || ''} onverifier={verifier} /></li>
+                            annonce={annonces[s.id] || ''} onverifier={verifier} />{@render lien(s)}</li>
         {/each}
       </ul>
     </Repliable>
@@ -92,6 +98,7 @@
       <div class="mt-3 outline-none" tabindex="-1" bind:this={ficheOuverte}>
         <FicheService service={choisi} simule={r.simule} titreNiveau={3} enCours={enCours[choisi.id] || ''}
                       message={messages[choisi.id] || ''} annonce={annonces[choisi.id] || ''} onverifier={verifier} />
+        {@render lien(choisi)}
       </div>
     {/if}
   {/if}

@@ -11,9 +11,14 @@ pas, ou dont la réponse n'a pas « contrat == 1 », ou qui porte une clé qui r
 rien n'est écrit pour elle et les autres continuent.
 
 Fichiers, dans <données>/sauvegardes/ :
-  AAAA-MM-JJ.json            {"contrat": 1, "le", "applis": {<id>: <réponse>}, "ratees": {<tuile>: <raison>}}
-                             sauvegarde automatique (une par jour, remplacée le même jour ; 30 derniers jours,
-                             plus la première de chaque trimestre pour les 3 derniers trimestres)
+  AAAA-MM-JJ.json            {"contrat": 1, "le", "applis": {<id>: <réponse>}, "ratees": {<tuile>: <raison>},
+                              "complete": ["mois", "trimestre", "annee"] | absent, "inchangees": [<id>] | absent,
+                              "reportees": [<id>] | absent, "tuiles": {<tuile>: <id>}}
+                             sauvegarde automatique (une par jour, remplacée le même jour). 0.25.0 (charte 0.17.0,
+                             format.md § 8) : les 7 dernières, qui ne gardent que les applis dont les réglages ont changé
+                             (ou dont la dernière copie sortirait des 7) ; plus la copie COMPLÈTE la plus récente du mois,
+                             du trimestre et de l'année, faite au premier passage réussi de la période (une seule copie
+                             quand mois, trimestre et année commencent le même jour) : 10 au plus
   AAAA-MM-JJ-HHMMSS-manuelle.json
                              même contenu, pour « Sauvegarder maintenant » (jamais remplacée ni touchée par
                              la collecte automatique ; 5 dernières gardées)
@@ -42,8 +47,8 @@ from . import maison
 log = logging.getLogger("anneau.sauvegardes")
 
 DOSSIER = "sauvegardes"
-GARDES_JOURS = 30            # dernières sauvegardes automatiques gardées
-GARDES_TRIMESTRES = 3        # première sauvegarde automatique de chaque trimestre, pour les 3 derniers trimestres
+GARDES_JOURS = 7             # 0.25.0 : dernières sauvegardes automatiques gardées (30 avant)
+PERIODES = ("mois", "trimestre", "annee")   # 0.25.0 : une copie complète gardée pour chacune (la plus récente)
 GARDES_MANUELLES = 5         # dernières sauvegardes « Sauvegarder maintenant » gardées
 GARDES_VARIABLES = 30        # derniers exports chiffrés gardés
 DELAI = 10                   # secondes au plus par appli
@@ -349,23 +354,94 @@ async def _une(nom: str, b: str, jeton: str, lire: Lecteur) -> tuple[str, dict |
     return (nom, None, raison) if raison else (nom, corps, "")
 
 
+def periode(sorte: str, jour: str) -> str:
+    """Clé de la période d'une date « AAAA-MM-JJ » : « 2026-12 », « 2026-T4 » ou « 2026 »."""
+    if sorte == "mois":
+        return jour[:7]
+    if sorte == "trimestre":
+        return f"{jour[:4]}-T{(int(jour[5:7]) - 1) // 3 + 1}"
+    return jour[:4]
+
+
+def _autos(data: Path, sauf: str = "") -> list[tuple[str, dict]]:
+    """Sauvegardes automatiques lisibles, de la plus ancienne à la plus récente (sans celle du jour `sauf`)."""
+    sortie = []
+    for f in sorted(dossier(data).glob("*.json")):
+        if date_valide(f.stem) and f.stem != sauf:
+            d = _lire_jour(data, f.stem)
+            if d is not None:
+                sortie.append((f.stem, d))
+    return sortie
+
+
+def periodes_a_ouvrir(data: Path, jour: str) -> list[str]:
+    """0.25.0 : les périodes (mois, trimestre, année) qui n'ont pas encore de copie complète écrite pour `jour`.
+    Une collecte ratée n'écrit rien : la copie se fait au premier passage réussi de la période."""
+    faites = {(k, periode(k, n)) for n, d in _autos(data, sauf=jour) for k in (d.get("complete") or []) if k in PERIODES}
+    return [k for k in PERIODES if (k, periode(k, jour)) not in faites]
+
+
+def alleger(data: Path, jour: str, applis: dict) -> list[str]:
+    """0.25.0 : retire de `applis` celles dont les réglages n'ont pas changé depuis leur dernière copie gardée, si cette
+    copie reste parmi les 6 sauvegardes automatiques précédentes (avec celle du jour : 7 gardées). Rend les retirées."""
+    autos = _autos(data, sauf=jour)
+    recentes = {n for n, _ in autos[-(GARDES_JOURS - 1):]} if GARDES_JOURS > 1 else set()
+    retirees = []
+    for appli, corps in list(applis.items()):
+        derniere = next(((n, d["applis"][appli]) for n, d in reversed(autos)
+                         if isinstance((d.get("applis") or {}).get(appli), dict)), None)
+        if derniere and derniere[0] in recentes and (derniere[1].get("reglages") or {}) == (corps.get("reglages") or {}):
+            retirees.append(appli)
+            del applis[appli]
+    return sorted(retirees)
+
+
+def _cle_de_tuile(nom: str) -> str:
+    """« Douze points » -> « douze-points », « Kit d'urgence » -> « kit-d-urgence » (repli, jamais garanti)."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", nom or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+
+
+def reporter(data: Path, jour: str, applis: dict, non_lues: set[str]) -> list[tuple[str, str]]:
+    """0.25.0 : une appli éteinte ou non lue cette nuit garde sa dernière copie : elle est recopiée telle quelle dans la
+    sauvegarde du jour (puis allégée comme les autres), sinon elle sortirait des 7 jours puis des copies complètes.
+    La tuile est retrouvée par le champ « tuiles » des sauvegardes précédentes. Rend les (tuile, appli) reportées."""
+    autos = _autos(data, sauf=jour)
+    sortie = []
+    for tuile in sorted(non_lues):
+        appli = next((d["tuiles"][tuile] for _, d in reversed(autos)
+                      if isinstance(d.get("tuiles"), dict) and isinstance(d["tuiles"].get(tuile), str)), None)
+        if not appli:                       # sauvegardes d'avant la 0.25.0 (sans « tuiles ») : nom de tuile en clé
+            appli = _cle_de_tuile(tuile)
+        if not appli or appli in applis:
+            continue
+        copie = next((d["applis"][appli] for _, d in reversed(autos)
+                      if isinstance((d.get("applis") or {}).get(appli), dict)), None)
+        if copie:
+            applis[appli] = copie
+            sortie.append((tuile, appli))
+    return sortie
+
+
 def retention(data: Path) -> list[str]:
-    """Garde les 30 dernières sauvegardes automatiques, la première de chaque trimestre pour les 3 derniers
-    trimestres, et les 5 dernières « à la demande » ; rend les noms retirés."""
+    """0.25.0 : garde les 7 dernières sauvegardes automatiques, la copie complète la plus récente du mois, du trimestre
+    et de l'année (10 au plus), et les 5 dernières « à la demande » ; rend les noms retirés."""
     noms = [f.stem for f in dossier(data).glob("*.json")]
-    autos = sorted(n for n in noms if date_valide(n))
+    autos = _autos(data)
+    lisibles = {n for n, _ in autos}
     manuelles = sorted(n for n in noms if RE_MANUELLE.match(n) and date_valide(n[:10]))
-    garder = set(autos[-GARDES_JOURS:]) | set(manuelles[-GARDES_MANUELLES:])
-    premieres: dict[str, str] = {}                  # « 2026-Q4 » -> première automatique du trimestre
-    for d in autos:
-        premieres.setdefault(f"{d[:4]}-T{(int(d[5:7]) - 1) // 3 + 1}", d)
-    garder |= {premieres[t] for t in sorted(premieres)[-GARDES_TRIMESTRES:]}
-    retirees = [n for n in autos + manuelles if n not in garder]
+    garder = {n for n, _ in autos[-GARDES_JOURS:]} | set(manuelles[-GARDES_MANUELLES:])
+    if not any(d.get("complete") for _, d in autos):
+        garder |= {n for n, _ in autos}     # passage à la 0.25.0 : rien d'automatique n'est retiré avant la 1re copie complète
+    for k in PERIODES:
+        completes = [n for n, d in autos if k in (d.get("complete") or [])]
+        if completes:
+            garder.add(completes[-1])
+    retirees = [n for n in [n for n, _ in autos] + manuelles if n not in garder]
     for n in retirees:
         (dossier(data) / f"{n}.json").unlink(missing_ok=True)
-    return retirees
-
-
+    return retirees        # un fichier illisible n'est jamais effacé d'office : il reste pour qu'on le regarde
 ETEINTE = "éteinte, pas sauvegardée cette nuit"    # 0.17
 
 
@@ -389,16 +465,34 @@ async def collecter(data: Path, fichier, propre: dict, jeton: str | None = None,
         applis[propre["appli"]] = propre
     if not jeton:
         ratees = {nom: "MAISON_JETON est vide : rien n'a été demandé" for nom, _ in cibles}
-    else:
+    tuiles: dict[str, str] = {}             # 0.25.0 : nom de tuile -> appli, pour reporter une appli non lue
+    if jeton:
         for nom, corps, raison in await asyncio.gather(*(_une(nom, b, jeton, lire) for nom, b in cibles)):
             if corps is None:
                 ratees[nom] = raison
             elif corps["appli"] != (propre or {}).get("appli"):     # la tuile d'Atlas peut renvoyer l'Anneau lui-même
                 applis[corps["appli"]] = corps
+                tuiles[nom] = corps["appli"]
     jour = t.date().isoformat()
     nom = jour if automatique else _nom_manuel(data, t)
+    complete, inchangees, reportees = [], [], []
+    if automatique:
+        paires = reporter(data, jour, applis, set(ratees) | set(eteintes_ici))
+        tuiles.update(dict(paires))
+        reportees = sorted(a for _, a in paires)                         # 0.25.0 : copie complète au premier passage de la période, sinon allégée
+        complete = periodes_a_ouvrir(data, jour)
+        if not complete:
+            inchangees = alleger(data, jour, applis)
     contenu = {"contrat": maison.CONTRAT_SAUVEGARDE, "le": t.isoformat(timespec="seconds"),
                "applis": applis, "ratees": ratees}
+    if complete:
+        contenu["complete"] = complete
+    if inchangees:
+        contenu["inchangees"] = inchangees
+    if reportees:
+        contenu["reportees"] = reportees
+    if tuiles:
+        contenu["tuiles"] = tuiles
     if eteintes_ici:
         contenu["eteintes"] = eteintes_ici
     erreur = ""
@@ -409,14 +503,17 @@ async def collecter(data: Path, fichier, propre: dict, jeton: str | None = None,
         erreur = str(exc) or exc.__class__.__name__
     e = lire_etat(data)
     derniere = {"le": contenu["le"], "fichier": f"{nom}.json", "applis": sorted(applis), "ratees": ratees,
-                "eteintes": eteintes_ici, "erreur": erreur, "automatique": automatique}
+                "eteintes": eteintes_ici, "erreur": erreur, "automatique": automatique,
+                "complete": complete, "inchangees": inchangees}
     e["derniere"] = derniere
     if automatique:
         e["auto_le"] = jour
     if not erreur:
         e["derniere_reussie"] = contenu["le"]
     ligne = (f"{contenu['le']} — " + ("collecte automatique" if automatique else "collecte à la demande")
-             + f" : {len(applis)} appli(s) lue(s)" + (f", {len(ratees)} ratée(s) ({', '.join(sorted(ratees))})" if ratees else "")
+             + (" complète (" + ", ".join(complete) + ")" if complete else "")
+             + f" : {len(applis) + len(inchangees)} appli(s) lue(s)"
+             + (f", {len(inchangees)} sans changement (pas recopiée(s))" if inchangees else "") + (f", {len(ratees)} ratée(s) ({', '.join(sorted(ratees))})" if ratees else "")
              + (f", {len(eteintes_ici)} éteinte(s), pas sauvegardée(s) ({', '.join(sorted(eteintes_ici))})" if eteintes_ici else "")
              + (f", fichier non écrit : {erreur}" if erreur else ""))
     e["historique"] = ([ligne] + list(e.get("historique") or []))[:HISTORIQUE]
@@ -452,7 +549,9 @@ def liste(data: Path) -> list[dict]:
             continue
         d = _lire_jour(data, f.stem) or {}
         sortie.append({"date": f.stem, "le": d.get("le", ""), "applis": sorted((d.get("applis") or {})),
-                       "ratees": d.get("ratees") or {}, "taille": f.stat().st_size})
+                       "ratees": d.get("ratees") or {}, "taille": f.stat().st_size,
+                       "complete": [k for k in (d.get("complete") or []) if k in PERIODES],
+                       "inchangees": [x for x in (d.get("inchangees") or []) if isinstance(x, str)]})
     return sortie
 
 

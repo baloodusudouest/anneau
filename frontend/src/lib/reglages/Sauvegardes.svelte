@@ -72,8 +72,16 @@
   const quand = (iso) => iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''
   onMount(() => { lire(); lireDates() })
 
-  // la précédente d'une sauvegarde : celle qui la suit dans la liste (plus ancienne)
-  const precedenteDe = (id) => { const i = fichiers.findIndex((f) => f.date === id); return i >= 0 && i + 1 < fichiers.length ? fichiers[i + 1].date : '' }
+  // 0.25.0 : une sauvegarde de jour ne garde que les applis qui ont changé ; chaque appli se compare donc à la
+  // sauvegarde plus ancienne la plus proche qui la contient (et pas forcément à la précédente de la liste)
+  const precedenteAppli = (id, k) => {
+    const i = fichiers.findIndex((f) => f.date === id)
+    if (i < 0) return ''
+    const p = fichiers.slice(i + 1).find((f) => (f.applis || []).includes(k))
+    return p ? p.date : ''
+  }
+  const PERIODES = { mois: 'du mois', trimestre: 'du trimestre', annee: "de l'année" }
+  const complete = (f) => (f.complete || []).map((k) => PERIODES[k]).filter(Boolean)
   async function obtenir(id) {
     if (!id || lues[id]) return lues[id]
     lues[id] = normaliser(await api.get('/api/sauvegardes/' + encodeURIComponent(id)), id)
@@ -82,7 +90,11 @@
   async function basculer(id) {
     if (ouverte === id) { ouverte = ''; return }
     ouverte = id; visibles = {}; message = ''
-    try { await obtenir(id); const p = precedenteDe(id); if (p) { try { await obtenir(p) } catch { /* précédente illisible : pas de différences */ } } }
+    try {
+      const s = await obtenir(id)
+      const avant = new Set(Object.keys(s?.applis || {}).map((k) => precedenteAppli(id, k)).filter(Boolean))
+      for (const p of avant) { try { await obtenir(p) } catch { /* précédente illisible : pas de différences */ } }
+    }
     catch (x) { message = x.message }
   }
 
@@ -91,10 +103,11 @@
   const dit = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
   const masquee = (id, k) => sensible(k.toUpperCase()) && !visibles[id + '.' + k]
   function applis(id) {
-    const s = lues[id], p = lues[precedenteDe(id)] || null
+    const s = lues[id]
     if (!s) return []
     return Object.entries(s.applis)
-      .map(([k, a]) => ({ k, a, d: p ? differences(a, p.applis[k] || null) : { nouvelle: false, version: null, lignes: [] } }))
+      .map(([k, a]) => { const pa = precedenteAppli(id, k); const p = pa ? lues[pa] : null
+        return { k, a, pa, d: p ? differences(a, p.applis[k] || null) : { nouvelle: false, version: null, lignes: [] } } })
       .filter((x) => !seulementChangees || x.d.nouvelle || x.d.version || x.d.lignes.length)
       .sort((x, y) => nom(x.k).localeCompare(nom(y.k), 'fr'))
   }
@@ -102,7 +115,7 @@
 
 <section class="rounded-2xl border bg-card p-5" aria-label="Sauvegarde" id="section-collecte" tabindex="-1">
   <h2 class="text-lg font-semibold">Collecte de nuit</h2>
-  <p class="mt-1 text-sm text-muted-foreground">Chaque jour, l'Anneau demande leurs réglages aux applis maison du fichier des services et les range dans son dossier (emporté par Hyper Backup). Jamais de secret : une réponse qui en porte un est refusée.</p>
+  <p class="mt-1 text-sm text-muted-foreground">Chaque jour, l'Anneau demande leurs réglages aux applis maison du fichier des services et les range dans son dossier (emporté par Hyper Backup). Jamais de secret : une réponse qui en porte un est refusée. Gardées : les 7 derniers jours (seulement les applis qui ont changé), plus une copie complète du mois, du trimestre et de l'année, et les 5 dernières faites à la main.</p>
   <div class="mt-3 flex flex-wrap items-end gap-3">
     <label class="grid gap-1 text-sm" for="heure-sauvegarde">Heure de la collecte
       <input id="heure-sauvegarde" type="time" step="60" bind:value={heure} class="h-11 rounded-xl border bg-background px-3 text-base" />
@@ -155,14 +168,14 @@
         <li class="rounded-2xl border bg-card">
           <button type="button" class="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-left" aria-expanded={ouverte === f.date} onclick={() => basculer(f.date)}>
             <span class="font-medium">{libelle(f.date)}</span>
-            <span class="text-sm text-muted-foreground">{f.applis.length} appli(s){#if n}<span class="text-[var(--app)]">&nbsp;· {n} ratée(s)</span>{/if}</span>
+            <span class="text-sm text-muted-foreground">{#if complete(f).length}<span class="text-foreground">Complète&nbsp;· </span>{/if}{f.applis.length} appli(s){#if n}<span class="text-[var(--app)]">&nbsp;· {n} ratée(s)</span>{/if}</span>
           </button>
           {#if ouverte === f.date}
             {@const s = lues[f.date]}
             <div class="border-t px-4 pb-4 pt-3" role="region" aria-label={'Sauvegarde du ' + libelle(f.date)}>
               {#if !s}<p class="text-sm text-muted-foreground">Lecture…</p>
               {:else}
-                <p class="text-sm text-muted-foreground">{precedenteDe(f.date) ? `Comparée à celle du ${libelle(precedenteDe(f.date))}.` : 'Pas de sauvegarde plus ancienne à comparer.'}
+                <p class="text-sm text-muted-foreground">{complete(f).length ? `Copie complète ${complete(f).join(', ')} : toutes les applis. ` : (f.inchangees?.length ? `${f.inchangees.length} appli(s) sans changement, pas recopiée(s) : leur dernière copie reste dans une sauvegarde plus ancienne. ` : '')}Chaque appli est comparée à sa copie précédente.
                   <a class="ml-1 underline underline-offset-4" href={`/api/sauvegardes/${f.date}?telecharger=true`} download={`sauvegarde-${f.date}.json`}>Télécharger</a></p>
                 {#if s.avertissement}<p class="mt-1 text-sm text-[var(--app)]">{s.avertissement}</p>{/if}
                 {#if Object.keys(s.ratees).length}
@@ -173,7 +186,7 @@
                 {/if}
                 <Repliable class="mt-3" titre="Réglages par appli" nombre={applis(f.date).length}>
                 <ul class="grid gap-2">
-                  {#each applis(f.date) as { k, a, d } (k)}
+                  {#each applis(f.date) as { k, a, d, pa } (k)}
                     <li class="rounded-xl border p-3" aria-label={'Réglages de ' + nom(k)}>
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="min-w-0 flex-1 break-words font-medium">{nom(k)}</span>
@@ -200,7 +213,7 @@
                           {/each}
                         </dl>
                       {:else}<p class="mt-1 text-sm text-muted-foreground">Aucun réglage rendu.</p>{/if}
-                      {#if precedenteDe(f.date) && !d.nouvelle && !d.version && !d.lignes.length}<p class="mt-1 text-sm text-muted-foreground">Rien n'a changé.</p>{/if}
+                      {#if pa && !d.nouvelle && !d.version && !d.lignes.length}<p class="mt-1 text-sm text-muted-foreground">Rien n'a changé.</p>{/if}
                     </li>
                   {:else}
                     <li class="text-sm text-muted-foreground">{seulementChangees ? 'Aucune appli n\'a changé.' : 'Aucune appli dans cette sauvegarde.'}</li>

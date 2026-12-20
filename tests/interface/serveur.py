@@ -180,7 +180,8 @@ def main_() -> None:
                                          "detail": None, "verifie_le": None, "derniere_ecriture": None, "gestes": [],
                                          "guide": None, **kw}
     fiches_demo = [
-        FICHE("immich", "Immich", "repond", detail="Version 2.1.0."),
+        FICHE("immich", "Immich", "repond", detail="Version 2.1.0.",
+              reglages=[{"cle": "album_scans", "nom": "Album des scans"}]),         # 0.25.0 : réglages du lien (noms)
         FICHE("pc-calcul", "Calculateur du PC", "ne_repond_pas", detail="Pas de réponse en 8 s.",
               gestes=[{"id": "calculer", "nom": "Calculer"}],
               guide={"reglages": [{"nom": "Adresse appelée", "valeur": "http://192.0.2.12:8000"}],
@@ -189,6 +190,8 @@ def main_() -> None:
                      "terminal": "Les commandes se tapent dans PowerShell sur le PC."}),
         FICHE("carnet", "carnet", "relie"),
         FICHE("home-assistant", "Home Assistant", "pas_relie", reglage="HA_URL"),
+        FICHE("banque", "Banque d'inspiration", "importe", genre="source", contenu="412 articles, 2019-2025",
+              importe_le="2026-12-20T10:00:00+01:00"),                              # 0.25.0 : source importée
     ]
 
     async def lire_fiches(methode, url, cle):
