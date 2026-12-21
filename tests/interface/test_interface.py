@@ -1140,7 +1140,7 @@ def test_026_verifier_les_mises_a_jour_depuis_l_accueil(page):
     bouton = page.get_by_role("button", name="Vérifier les mises à jour")
     bouton.wait_for()
     bouton.click()
-    page.get_by_role("status").filter(has_text=re.compile(r"(Tout est à jour|à mettre à jour)\.")).first.wait_for(timeout=20000)
+    page.get_by_role("status").filter(has_text=re.compile(r"(Tout est à jour|Vérifié : \d+ mises? à jour)\.")).first.wait_for(timeout=20000)
     assert not _deborde(page)
     page.goto(page.url.split("#")[0] + "#/reglages/journal")
     page.get_by_role("heading", level=1, name="Journal").wait_for()
@@ -1167,7 +1167,7 @@ def test_026_reglages_sans_surtitre_barre_sans_debordement_et_dates_communes(pag
         assert not re.search(r"\b\d\d/\d\d\b(?!/)", re.sub(r"\d\d\d\d-\d\d-\d\d|\d\d:\d\d", "", texte).replace("http://", "")), (theme, texte[:300])
     page.get_by_role("button", name=re.compile("^Nouveautés de la version")).click()
     page.get_by_role("dialog").wait_for()
-    page.get_by_role("dialog").get_by_text("0.26.0").first.wait_for()               # attendre la lecture, pas deviner
+    page.get_by_role("dialog").get_by_text("0.26.1").first.wait_for()               # attendre la lecture, pas deviner
     page.keyboard.press("Escape")
 
 
@@ -1212,3 +1212,75 @@ def test_026_un_bouton_en_attente_dit_pourquoi_au_clic(page):
     assert page.get_by_role("status").filter(has_text="Colle d'abord le homelab").count() == 0
     enregistrer.click(force=True)
     page.get_by_role("status").filter(has_text="Colle d'abord le homelab").wait_for()
+
+
+# ---------------------------------------------------------------- 0.26.1 : accueil sur téléphone
+
+# tout ce qui sort de l'écran, même rogné par un parent (le document, lui, ne s'élargit pas forcément)
+HORS_ECRAN = """(largeur) => [...document.querySelectorAll('.accueil, .accueil *')]
+    .filter((e) => e.checkVisibility() && !e.closest('.sr-only') && !(e.closest('svg') && e.tagName !== 'svg'))
+    .map((e) => [e, e.getBoundingClientRect()])
+    .filter(([e, r]) => r.width && (r.right > largeur + 0.5 || r.left < -0.5))
+    .map(([e, r]) => e.tagName + '.' + e.className + ' ' + Math.round(r.right) + ' ' + (e.innerText || '').slice(0, 40))"""
+
+
+def test_0261_accueil_sans_debordement_et_sans_phrase_repetee(page):
+    """0.26.1 : à 390 et 360 px (et sur PC), chaque ligne de « N applis à mettre à jour » et son bouton tiennent dans
+    l'écran : nom long, étiquette de machine, conteneur protégé, mise à jour en cours. Le nombre n'est dit qu'une fois."""
+    def deux_machines(route):
+        reponse = route.fetch()
+        e = reponse.json()
+        m = e["majs"]
+        m["deux_machines"] = True
+        modele = next(x for x in m["lignes"] if x["id"] == "immich_demo_machine_learning")
+        m["lignes"].append({**modele, "id": "qnap:tunnel", "nom": "tunnel", "machine": "QNAP", "protege": "", "bouton": False,
+                            "ordre": {"etat": "en_cours", "phrase": "mise à jour en cours…", "detail": ""}})
+        m["nombre"] += 1
+        long = "phrase_inventee_sans_aucun_espace_pour_l_ecran_etroit_du_telephone"
+        e["pannes"] = [{"cle": "essai", "phrase": long + " ne répond plus", "ouverte_le": m["lu_le"], "famille": "Médias"}]
+        e["surveiller"] = [{"cle": "essai", "famille_cle": "essai", "nom": "Essai", "famille": "Médias", "phrase": long}]
+        e["a_faire"] = [{"cle": "essai", "famille": "Médias", "phrase": long}]
+        route.fulfill(response=reponse, json=e)
+
+    base = page.url.split("#")[0]
+    avant = page.viewport_size
+    page.goto(base + "#/")
+    page.locator("svg.anneau").wait_for()
+    assert page.evaluate("fetch('/api/majs/verifier', {method: 'POST'}).then((r) => r.status)") == 200
+    page.route("**/api/etat", deux_machines)
+    try:
+        for largeur in ([390, 360] if page.ecran == "iphone" else [1280]):
+            page.set_viewport_size({"width": largeur, "height": avant["height"]})
+            page.reload()
+            page.locator("svg.anneau").wait_for()
+            zone = page.get_by_role("region", name="À faire quand tu veux")
+            zone.wait_for()
+            exterieur = zone.locator("details[data-repliable]").first
+            if exterieur.count() and exterieur.get_attribute("open") is None and not zone.get_by_text(
+                    re.compile(r"applis? à mettre à jour")).first.is_visible():
+                exterieur.locator("summary").first.click()
+            zone.get_by_text(re.compile(r"applis? à mettre à jour")).first.click()
+            liste = zone.get_by_role("list", name="Applis à mettre à jour")
+            protegee = liste.get_by_role("listitem").filter(has_text="immich_demo_machine_learning")
+            protegee.wait_for()
+            assert "deux confirmations" in protegee.inner_text() and "jamais" not in protegee.inner_text()
+            liste.get_by_text("mise à jour en cours…").wait_for()
+            if os.environ.get("CAPTURES"):
+                page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-accueil-{largeur}.png", full_page=True)
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            assert not _deborde(page)
+            # la confirmation (deux étapes) tient aussi dans l'écran
+            protegee.get_by_role("button", name="Mettre à jour immich_demo_machine_learning").click()
+            protegee.get_by_role("button", name="Continuer").click()
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            protegee.get_by_role("button", name="Annuler").click()
+            # « Vérifier les mises à jour » : résultat court, le nombre reste au titre du bloc
+            page.get_by_role("button", name="Vérifier les mises à jour").click()
+            page.get_by_role("status").filter(has_text=re.compile(r"^Vérifié : \d+ mises? à jour")).wait_for(timeout=20000)
+            assert page.get_by_text(re.compile(r"\d+ applis? à mettre à jour")).count() == 1
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+    finally:
+        page.unroute("**/api/etat")
+        page.set_viewport_size(avant)
+        page.reload()
+        page.locator("svg.anneau").wait_for()

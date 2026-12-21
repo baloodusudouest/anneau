@@ -228,8 +228,8 @@ def test_le_changelog_est_lu_depuis_le_depot(client):
     r = client.get("/api/changelog")
     assert r.status_code == 200
     v = r.json()
-    assert v["version"] == main.__version__ == "0.26.0"
-    assert v["versions"][0]["version"] == "0.26.0" and "lot écrans" in v["versions"][0]["titre"]
+    assert v["version"] == main.__version__ == "0.26.1"
+    assert any(x["version"] == "0.26.0" and "lot écrans" in x["titre"] for x in v["versions"])
     assert "<" not in v["versions"][0]["titre"]
 
 

@@ -50,7 +50,7 @@ RESULTAT_VISIBLE = 1800          # s : « mis à jour » reste écrit sur la lig
 EN_PARALLELE = 6                 # demandes simultanées aux registres
 ETIQUETTE_VERSION = "org.opencontainers.image.version"
 BASES = re.compile(r"(^|/)(postgres|postgresql|pgvecto[-a-z]*|vectorchord|redis|valkey|mariadb|mysql|mongo|mongodb)$")
-PROTEGES = "conteneur protégé : l'Anneau ne le touche jamais depuis une fiche"
+PROTEGES = "conteneur protégé : pas de boutons sur sa fiche ; ici, la mise à jour demande deux confirmations"
 
 
 def _depot_image(ref: str) -> str:

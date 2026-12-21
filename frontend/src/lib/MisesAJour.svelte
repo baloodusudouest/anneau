@@ -91,11 +91,13 @@
 </li>
 
 <style>
-  .majs { display: grid !important; gap: 0.5rem; }
-  .detail { display: grid; gap: 0.7rem; margin: 0; padding: 0 0 0 1.1rem; list-style: none; border-left: 1px solid var(--border); }
-  .detail > li { display: grid; gap: 0.4rem; }
-  .ligne { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
-  .ligne > span { min-width: 0; }
+  /* 0.26.1 : colonnes « minmax(0, 1fr) » partout : sans elles, un nom sans espace élargissait la liste et poussait les
+     boutons hors de l'écran du téléphone. Le bouton passe sous le texte quand la place manque. */
+  .majs { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+  .detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; margin: 0; padding: 0 0 0 1.1rem; list-style: none; border-left: 1px solid var(--border); }
+  .detail > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.4rem 0.75rem; }
+  .ligne > span { flex: 1 1 14rem; min-width: 0; }
   .ligne b { font-weight: 600; }
   .machine { display: inline-block; margin-left: 0.35rem; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 9999px;
              font-size: var(--text-mini); color: var(--muted-foreground); vertical-align: 1px; }
@@ -106,7 +108,7 @@
   .confirmer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;
                border: 1px solid color-mix(in srgb, var(--spectre) 45%, var(--border)); border-radius: 0.7rem; padding: 0.5rem 0.65rem;
                font-size: var(--text-secondaire); }
-  .boutons { display: inline-flex; gap: 0.6rem; align-items: center; }
+  .boutons { display: inline-flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
   .pied { font-size: var(--text-petit); color: var(--muted-foreground); margin: 0; }
   .pied ul { margin: 0.3rem 0 0; padding-left: 1rem; }
   .tourne { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.35rem; border-radius: 9999px; vertical-align: -1px;

@@ -124,6 +124,13 @@ def faux_portainer(reg: FauxRegistres | None = None) -> FauxPortainer:
     galerie = "ghcr.io/exemple/galerie-server:v1.2.0"
     f.ajouter("galerie-server", f.image(galerie, "2026-11-01T05:00:00Z", empreinte=empreinte("galerie")), galerie)
     reg.publications["exemple-org/galerie"] = "v1.3.0"
+    # 0.26.1 : un conteneur protégé au nom long (inventé), pour l'écran étroit
+    nom = "immich_demo_machine_learning"
+    image = "ghcr.io/exemple/calcul-images:latest"
+    neuve = reg.publier("ghcr.io", "exemple/calcul-images", "latest", "calcul-images-20-11")
+    ancienne = f.image(image, "2026-11-10T05:00:00Z", derniere=False, empreinte=empreinte("calcul-images-10-11"))
+    f.image(image, "2026-11-20T05:00:00Z", empreinte=neuve)
+    f.ajouter(nom, ancienne, image)
     f.ajouter("musique", f.image("ghcr.io/exemple/musique:latest", "2026-11-15T05:00:00Z"), projet="autre")
     return f
 

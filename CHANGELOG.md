@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.26.1 — 21 décembre 2026 (accueil sur téléphone)
+
+**Remarque du propriétaire** (capture d'iPhone, Accueil après « Vérifier les mises à jour ») : les boutons « Mettre à jour » sortaient de l'écran à droite ; des conteneurs protégés disaient « l'Anneau ne le touche jamais depuis une fiche » à côté d'un bouton « Mettre à jour » ; « N applis à mettre à jour » était écrit deux fois.
+
+- **Débordement** : un nom long sans espace élargissait toute la liste. Les lignes tiennent à 360 et 390 px : le nom passe à la ligne, le bouton passe sous le texte quand la place manque ; même garde pour « En panne », « À surveiller » et « À faire quand tu veux ».
+- **Conteneurs protégés** : règle inchangée (choix du 22/11/2026 : la fiche d'une tuile n'y touche jamais ; la liste des mises à jour propose le bouton avec deux confirmations, et le serveur refuse sans elles). La phrase devient « Conteneur protégé : pas de boutons sur sa fiche ; ici, la mise à jour demande deux confirmations ».
+- **Phrase répétée** : sous « Vérifier les mises à jour », le résultat est court (« Vérifié : 5 mises à jour. ») ; le Journal garde sa phrase complète.
+- Tests : `tests/test_0261.py`, test d'écran `test_0261_…` (PC, 390 et 360 px : rien de l'accueil ne sort de l'écran).
+- **Jamais essayé sur la vraie installation** : l'affichage sur un vrai iPhone, la mise à jour réelle d'un conteneur protégé depuis la liste.
+
 ## 0.26.0 — 21 décembre 2026 (lot écrans : charte commune 0.17.x, Journal commun, « Vérifier les mises à jour »)
 
 ### Interface

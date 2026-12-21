@@ -169,7 +169,12 @@
   let verifErr = $state('')
   async function verifierMajs() {
     verifie = true; verifMsg = ''; verifErr = ''
-    try { const r = await api.post('/api/majs/verifier'); verifMsg = r.resultat || 'Vérification faite.'; await lire() } catch (x) { verifErr = x.message }
+    try {
+      const r = await api.post('/api/majs/verifier')
+      // 0.26.1 : le nombre est déjà le titre du bloc juste dessous : ici, un résultat court
+      verifMsg = r.nombre && !r.erreur ? `Vérifié : ${r.nombre} mise${r.nombre > 1 ? 's' : ''} à jour.` : r.resultat || 'Vérification faite.'
+      await lire()
+    } catch (x) { verifErr = x.message }
     verifie = false
   }
   async function vue(p) { try { await api.post('/api/pannes/vue', { cle: p.cle }); await lire() } catch (x) { erreur = x.message } }
@@ -459,7 +464,7 @@
              padding: calc(0.75rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
   .rond { width: 100%; max-width: 46rem; margin: 0 auto; min-width: 0; }
   @media (max-width: 899px) { .rond { padding-top: 2.75rem; } .listes > p { text-align: center; } }
-  .listes { display: grid; gap: 0.75rem; min-width: 0; width: 100%; max-width: 30rem; margin: 0 auto; }
+  .listes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; width: 100%; max-width: 30rem; margin: 0 auto; }
   @media (min-width: 900px) {
     .accueil { grid-template-columns: minmax(0, 1fr) 21rem; align-items: center; padding-inline: 2rem; }
     .listes { margin: 0; }
@@ -537,9 +542,9 @@
   .taches small.message { color: var(--foreground); overflow-wrap: anywhere; }
   .taches tr.defaut td { color: var(--braise); }
   .choix { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; justify-content: flex-end; }
-  .rang ul { display: grid; gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+  .rang ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
   .rang li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-  .rang li span { min-width: 0; }
+  .rang li span { min-width: 0; overflow-wrap: anywhere; }
   .rang small { display: block; color: var(--muted-foreground); font-size: var(--text-petit); }
   .dessous { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin: 0.25rem 0 1rem; }
   .dessous h2 { font-size: 2.2rem; margin: 0; }
