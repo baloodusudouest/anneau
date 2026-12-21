@@ -1284,3 +1284,46 @@ def test_0261_accueil_sans_debordement_et_sans_phrase_repetee(page):
         page.set_viewport_size(avant)
         page.reload()
         page.locator("svg.anneau").wait_for()
+
+
+# ---------------------------------------------------------------- 0.27.0 : Immich d'un seul geste
+
+def test_027_immich_une_seule_ligne_et_un_seul_bouton(page):
+    """0.27.0 : « immich_server » et « immich_machine_learning » font une ligne « Immich » avec « Mettre à jour Immich »,
+    deux confirmations, sans débordement (1280, 390 et 360 px). La mise à jour n'est lancée qu'au dernier passage (iPhone),
+    le serveur de démonstration étant partagé."""
+    assert page.evaluate("fetch('/api/majs/verifier', {method: 'POST'}).then((r) => r.status)") == 200
+    avant = page.viewport_size
+    base = page.url.split("#")[0]
+    try:
+        for largeur in ([360, 390] if page.ecran == "iphone" else [1280]):
+            page.set_viewport_size({"width": largeur, "height": avant["height"]})
+            page.goto(base + "#/")
+            page.reload()
+            page.locator("svg.anneau").wait_for()
+            zone = page.get_by_role("region", name="À faire quand tu veux")
+            zone.get_by_text(re.compile(r"applis? à mettre à jour")).first.click()
+            liste = zone.get_by_role("list", name="Applis à mettre à jour")
+            ligne = liste.get_by_role("listitem").filter(has=page.locator("b", has_text=re.compile("^Immich$")))
+            ligne.wait_for()
+            assert ligne.count() == 1
+            assert liste.locator("b", has_text=re.compile("^immich_server$|^immich_machine_learning$")).count() == 0
+            assert "immich_server puis immich_machine_learning" in ligne.inner_text()
+            bouton = ligne.get_by_role("button", name="Mettre à jour Immich")
+            assert bouton.count() == 1 and bouton.inner_text().strip() == "Mettre à jour Immich"
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            bouton.click()
+            ligne.get_by_role("button", name="Continuer").click()
+            ligne.get_by_role("button", name="Oui, je confirme").wait_for()
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            assert not _deborde(page)
+            if os.environ.get("CAPTURES"):
+                page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-immich-{largeur}.png", full_page=True)
+            if largeur == 390:
+                ligne.get_by_role("button", name="Oui, je confirme").click()
+                ligne.get_by_text("mis à jour.", exact=True).wait_for(timeout=30000)
+                assert page.evaluate(HORS_ECRAN, largeur) == []
+            else:
+                ligne.get_by_role("button", name="Annuler").click()
+    finally:
+        page.set_viewport_size(avant)

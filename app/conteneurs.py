@@ -88,6 +88,17 @@ ETAT = "conteneurs.json"
 JOURNAL_MAX = 2000           # lignes ; au-delà, les 1000 dernières sont gardées
 
 
+# 0.27.0 : conteneurs qui vont ensemble (un seul geste, l'un après l'autre, dans l'ordre écrit). Table par défaut : Immich
+# seul ; la rubrique `groupes:` de services.yaml la remplace. Le serveur d'abord : c'est lui qui migre la base ; s'il
+# échoue, l'apprentissage reste à la version qui allait avec l'ancien serveur.
+GROUPES_DEFAUT = ({"nom": "Immich", "cle": "immich", "conteneurs": ("immich_server", "immich_machine_learning")},)
+
+
+def groupe_de(groupes, conteneur: str) -> dict | None:
+    """Le groupe de ce conteneur (nom exact, comme Docker), ou None."""
+    return next((g for g in groupes if conteneur in g["conteneurs"]), None)
+
+
 def interdit(nom: str) -> bool:
     n = (nom or "").strip().lower()
     return any(fnmatch.fnmatchcase(n, motif) for motif in INTERDITS)
@@ -453,6 +464,7 @@ class Conteneurs:
         self.qnap_tuiles = (qnap.tuiles if qnap else qnap_tuiles) or "Qnap"
         self.qnap_manque = qnap_manque or "le QNAP n'est pas relié (ANNEAU_QNAP_PORTAINER_ENV vide)"
         self.delai_demarrage = delai_demarrage
+        self.groupes = lambda: GROUPES_DEFAUT        # 0.27.0 : posé par main d'après services.yaml
         self._lectures = 0                           # numéro de la relecture : un état lu APRÈS la réponse de Watchtower
         self.etats: dict[str, dict] = {}        # clé de tuile → resume() + image_date + lu_le, ou {"erreur"}
         self._dates: dict[str, str | None] = {}  # identifiant d'image → date de création
@@ -647,6 +659,11 @@ class Conteneurs:
         _, raison = image_pour_watchtower(e.get("image_nom", ""))
         return f"« Mettre à jour » absent : {raison}." if raison else ""
 
+    def raison_groupe(self, conteneur: str) -> str:
+        """0.27.0 : un conteneur d'un groupe ne se met jamais à jour seul."""
+        g = groupe_de(self.groupes(), conteneur)
+        return f"{conteneur} se met à jour avec {g['nom']} (« Applis à mettre à jour », Accueil)." if g else ""
+
     def en_cours(self, cle: str) -> bool:
         return (self.ordres.get(cle) or {}).get("etat") == "en_cours"
 
@@ -676,6 +693,8 @@ class Conteneurs:
             m = self.machine(s)
             if m is None:
                 raise Refus(409, f"Refusé : {self.qnap_manque}.")
+            if geste in MAJ and self.raison_groupe(s.conteneur):
+                raise Refus(409, self.raison_groupe(s.conteneur))
             if geste in MAJ and m.watchtower is None:
                 raise Refus(409, f"« Mettre à jour » absent : {m.watchtower_manque}.")
             try:
@@ -960,6 +979,7 @@ class Conteneurs:
         raison = self.barriere(s, e)
         m = self.machine(s)
         raison_maj = self.raison_maj(e, m) if m else f"« Mettre à jour » absent : {self.qnap_manque}."
+        raison_maj = self.raison_groupe(s.conteneur) or raison_maj
         o = self.ordres.get(s.cle)
         t = self._horloge()
         ordre = None

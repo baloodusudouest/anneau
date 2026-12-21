@@ -98,7 +98,8 @@ def phrase_ordre(ligne: dict) -> dict | None:
                 if seul:
                     origine = "automatique"
                 break
-        phrase = f"{chose} de {nom} : {etat}" if etat else f"{chose} de {nom}"
+        de = "d'" if ligne.get("groupe") and nom[:1].upper() in "AEIOUÉÈ" else "de "      # « d'Immich »
+        phrase = f"{chose} {de}{nom} : {etat}" if etat else f"{chose} {de}{nom}"
     # le détail technique (replié à l'écran) : ce que Portainer ou Watchtower ont dit, le conteneur, la machine
     morceaux = []
     if resultat:

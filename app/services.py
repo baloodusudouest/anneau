@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from .conteneurs import verifier_nom
+from .conteneurs import GROUPES_DEFAUT, NOM_VALIDE, verifier_nom
 from .registres import DEPOT_GITHUB
 from .versions import DEPOT_VALIDE
 
@@ -89,6 +89,7 @@ class Fichier:
     exemple: bool = False
     erreurs: tuple[str, ...] = field(default=())
     figees: tuple[dict, ...] = ()   # 0.18 : versions figées dans la stack : {conteneur (motif), depot (GitHub), variable}
+    groupes: tuple[dict, ...] = GROUPES_DEFAUT   # 0.27.0 : conteneurs mis à jour ensemble
 
 
 def adresse_https(f: Fichier, port: int | None) -> str:
@@ -210,6 +211,27 @@ def _figees(brut, erreurs: list[str]) -> tuple[dict, ...]:
             erreurs.append(f"figees : variable « {variable} » invalide, ignorée.")
             variable = ""
         sortie.append({"conteneur": motif, "depot": depot, "variable": variable})
+    return tuple(sortie)
+
+
+def _groupes(brut: dict, erreurs: list[str]) -> tuple[dict, ...]:
+    """0.27.0 : « groupes: » — des conteneurs qui se mettent à jour ensemble, dans l'ordre écrit :
+    { nom: Immich, conteneurs: [immich_server, immich_machine_learning] }. Rubrique absente : la table par défaut
+    (Immich seul) ; rubrique présente : elle la remplace (« groupes: [] » : aucun groupe)."""
+    if "groupes" not in brut:
+        return GROUPES_DEFAUT
+    sortie, noms, pris = [], set(), set()
+    for x in brut.get("groupes") or []:
+        nom = str(x.get("nom") or "").strip() if isinstance(x, dict) else ""
+        liste = x.get("conteneurs") if isinstance(x, dict) else None
+        membres = [str(c).strip() for c in liste] if isinstance(liste, list) else []
+        if (not nom or not cle(nom) or cle(nom) in noms or len(set(membres)) < 2 or len(set(membres)) != len(membres)
+                or not all(NOM_VALIDE.match(c) for c in membres) or pris & set(membres)):
+            erreurs.append(f"groupes : « {nom or '?'} » écarté (un nom, au moins deux conteneurs, chacun dans un seul groupe).")
+            continue
+        noms.add(cle(nom))
+        pris.update(membres)
+        sortie.append({"nom": nom, "cle": cle(nom), "conteneurs": tuple(membres)})
     return tuple(sortie)
 
 
@@ -336,4 +358,5 @@ def comprendre(texte: str, exemple: bool = False, modifie_le: str = "") -> Fichi
         famille_ha=str(reglages.get("famille_ha", "")).strip() if str(reglages.get("famille_ha", "")).strip() in connues else "",
         lu_le=datetime.now().astimezone().isoformat(timespec="seconds"),
         modifie_le=modifie_le,
-        exemple=exemple, figees=_figees(brut.get("figees"), erreurs), erreurs=tuple(erreurs))
+        exemple=exemple, figees=_figees(brut.get("figees"), erreurs),
+        groupes=_groupes(brut, erreurs), erreurs=tuple(erreurs))

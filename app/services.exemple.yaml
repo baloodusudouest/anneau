@@ -21,6 +21,11 @@ familles:
 figees:
   - { conteneur: "galerie-*", depot: exemple-org/galerie, variable: GALERIE_VERSION }
 
+# 0.27.0 : conteneurs qui se mettent à jour d'un seul geste, l'un après l'autre dans l'ordre écrit. Sans cette rubrique,
+# l'Anneau a un seul groupe, « Immich » (immich_server puis immich_machine_learning). L'écrire la remplace.
+# groupes:
+#   - { nom: Galerie, conteneurs: [galerie-serveur, galerie-calcul] }
+
 machines:
   - { nom: Grand NAS, sonde: "http://192.0.2.10:5000", famille: Machines }   # sa panne colore « Machines »
   - { nom: Petit NAS, sonde: "http://192.0.2.20:8080", famille: Machines }

@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 0.27.0 — 21 décembre 2026 (Immich d'un seul geste)
+
+**Décision du propriétaire** (21/12/2026) : dans « Applis à mettre à jour », Immich se met à jour d'un seul geste.
+
+### Interface
+
+- Une seule ligne « Immich » dès que `immich_server` ou `immich_machine_learning` a une nouvelle image, avec un seul bouton « Mettre à jour Immich » et les deux confirmations des conteneurs protégés. La ligne nomme les deux conteneurs, dit lequel est en cours et, en cas d'échec, lequel n'a pas été lancé.
+
+### Serveur
+
+- Groupes de conteneurs, rubrique `groupes:` de `services.yaml` ; sans elle, le seul groupe est Immich.
+- Tous les membres sont contrôlés avant le premier appel à Watchtower. Le serveur passe en premier (c'est lui qui migre la base) ; l'apprentissage n'est lancé que si le serveur a fini. Chaque conteneur a son propre délai de 15 min.
+- Un membre seul est refusé (409 « … se met à jour avec Immich »), depuis la liste comme depuis la fiche d'une tuile.
+- Une seule ligne au Journal pour le geste, écrite à la fin (les refus restent notés).
+
+### Jamais essayé sur la vraie installation
+
+- La mise à jour des deux conteneurs d'Immich par le vrai Watchtower, l'un après l'autre.
+- La fin d'une étape est jugée « nouvelle image et conteneur en marche » (pas à l'état de santé) : un serveur qui redémarre en boucle après sa migration pourrait passer pour fini.
+- La mise à jour de 05:00 de Watchtower ne connaît pas les groupes et continue de traiter chaque conteneur.
+- Un redémarrage de l'Anneau pendant le geste.
+
 ## 0.26.1 — 21 décembre 2026 (accueil sur téléphone)
 
 **Remarque du propriétaire** (capture d'iPhone, Accueil après « Vérifier les mises à jour ») : les boutons « Mettre à jour » sortaient de l'écran à droite ; des conteneurs protégés disaient « l'Anneau ne le touche jamais depuis une fiche » à côté d'un bouton « Mettre à jour » ; « N applis à mettre à jour » était écrit deux fois.

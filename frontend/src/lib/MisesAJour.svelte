@@ -5,6 +5,7 @@
   // Une version figée dans la stack (Immich…) n'a pas de bouton : la phrase dit quelle variable changer.
   // Le serveur vérifie tout (session, origine, ligne connue, étiquette de la stack, conteneur allumé, lecture seule) :
   // on n'envoie que l'identifiant de la ligne, et « protege: true » après la seconde confirmation.
+  // 0.27.0 : des conteneurs qui vont ensemble (Immich) font une seule ligne et un seul bouton (`membres`).
   // 0.21 : le QNAP (stack media) dans la même liste ; avec deux machines, chaque ligne dit la sienne, et une machine
   // injoignable est dite à part sans cacher l'autre.
   import { tick } from 'svelte'
@@ -46,6 +47,7 @@
           <div class="ligne">
             <span>
               <b>{x.nom}</b>{#if m.deux_machines && x.machine} <span class="machine">{x.machine}</span>{/if}{#if x.phrase} <span class="phrase">{x.phrase}</span>{/if}
+              {#if x.membres}<small>{x.membres.join(' puis ')}</small>{/if}
               {#if x.protege}<small class="protege">{x.protege.charAt(0).toUpperCase() + x.protege.slice(1)}</small>{/if}
               {#if x.ordre}
                 <small class:echec={x.ordre.etat !== 'fini' && x.ordre.etat !== 'en_cours'} role="status">
@@ -57,7 +59,7 @@
               {#if messages[x.id]}<small class="echec" role="alert">{messages[x.id]}</small>{/if}
             </span>
             {#if x.bouton && x.ordre?.etat !== 'en_cours' && !etape[x.id]}
-              <Button variant="relancer" data-maj={x.id} onclick={() => demander(x)} aria-label={'Mettre à jour ' + x.nom}>Mettre à jour</Button>
+              <Button variant="relancer" data-maj={x.id} onclick={() => demander(x)} aria-label={'Mettre à jour ' + x.nom}>{x.membres ? `Mettre à jour ${x.nom}` : 'Mettre à jour'}</Button>
             {/if}
           </div>
           {#if etape[x.id]}

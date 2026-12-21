@@ -298,6 +298,7 @@ async def cycle(app: FastAPI):
     reveil = asyncio.Event()
     gestion.reveil = reveil
     mises.reveil = reveil
+    gestion.groupes = mises.groupes = lambda: veille.fichier.groupes     # 0.27.0 : conteneurs mis à jour ensemble
     ETAT.update(cfg=cfg, sessions=Sessions(APPLI, cfg.password, _lire_generation(cfg)), veille=veille,
                 reglages=reglages, verrou_collecte=asyncio.Lock(), conteneurs=gestion, reveil=reveil, majs=mises,
                 reveil_pc=reveil_pc)
@@ -971,7 +972,7 @@ def _noter_refus(chemin: str) -> None:
         if len(parts) == 5 and parts[2] == "conteneurs" and parts[4] in conteneurs.GESTES and connue(parts[3]):
             ETAT["conteneurs"].noter(parts[4], parts[3], "refusé : " + PHRASE_REFUS)
             return
-        if len(parts) == 5 and parts[2] == "majs" and parts[4] == "mettre-a-jour" and parts[3] in ETAT["majs"].lignes:
+        if len(parts) == 5 and parts[2] == "majs" and parts[4] == "mettre-a-jour" and ETAT["majs"].connue(parts[3]):
             ETAT["majs"].noter("refusé : " + PHRASE_REFUS, parts[3])
             return
         if len(parts) == 4 and parts[2] in ("veille", "reveil") and connue(parts[3]):

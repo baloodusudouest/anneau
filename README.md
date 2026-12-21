@@ -108,6 +108,10 @@ Deux champs facultatifs de tuile dans `services.yaml` :
 - **Journal** : quand la veille voit la version d'une tuile changer, elle l'ajoute à `journal-versions.json` (tuile, de, vers, le ; 200 entrées au plus).
 - **Fenêtre « Mis à jour depuis votre dernière visite »** : à l'ouverture de l'Anneau après une connexion (ou au premier chargement avec une session valide), s'il y a des changements depuis le dernier « Vu » : « Carnet 2.32.0 → 2.33.0 (cette nuit, 05:04) ». Plusieurs changements d'une même tuile font une ligne. « Vu » enregistre l'heure dans `versions-vues.json` (une pour l'Anneau, pas par navigateur). Routes (session) : `GET /api/versions/nouveautes` → `{"vu_le", "changements": [{"tuile", "cle", "de", "vers", "le"}]}`, `POST /api/versions/vues` (`{"jusqu_a": <le du plus récent montré>}`, facultatif).
 
+## Conteneurs mis à jour ensemble (0.27.0)
+
+Dans « Applis à mettre à jour », les conteneurs d'un même **groupe** font une seule ligne et un seul bouton. Par défaut, un seul groupe : **Immich** (`immich_server` puis `immich_machine_learning`). La rubrique `groupes:` de `services.yaml` le remplace (`groupes: []` : aucun groupe). Tous les conteneurs sont contrôlés avant le premier appel, puis partent l'un après l'autre ; si l'un échoue, les suivants ne sont pas lancés. Aucun membre ne se met à jour seul depuis l'Anneau (409). Détail : `docs/ajout-0.27.0.md`.
+
 ## Allumer, éteindre, mettre à jour un conteneur (0.17)
 
 Pour ne pas laisser tourner une appli qui sert peu (le Bac à sable…), et pour la mettre à jour sans attendre Watchtower.

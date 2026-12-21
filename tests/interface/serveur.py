@@ -18,7 +18,7 @@ marquée mais son conteneur n'a pas l'étiquette de la stack (pas de boutons).
 du faux Portainer.
 0.18 : de faux registres (tests/faux_registre.py) : Séries, Films, « lecteur » (sans tuile) et « base-lecteur » (une base de
 données, double confirmation) ont une image plus récente publiée ; « galerie-server » est figée en v1.2.0 (v1.3.0
-publiée). La liste se vérifie par POST /api/majs/verifier (le test le demande).
+publiée) ; « immich_server » et « immich_machine_learning » font une seule ligne « Immich » (0.27.0). La liste se vérifie par POST /api/majs/verifier (le test le demande).
 0.19 : l'Ordinateur de calcul est marqué `reveil: true` et Numérisation en a besoin (`besoin:`) ; un faux Home Assistant
 reçoit le webhook et « réveille » le PC une seconde plus tard (il retire s=calcul de morts.txt)."""
 from __future__ import annotations
@@ -131,6 +131,13 @@ def faux_portainer(reg: FauxRegistres | None = None) -> FauxPortainer:
     ancienne = f.image(image, "2026-11-10T05:00:00Z", derniere=False, empreinte=empreinte("calcul-images-10-11"))
     f.image(image, "2026-11-20T05:00:00Z", empreinte=neuve)
     f.ajouter(nom, ancienne, image)
+    # 0.27.0 : le groupe par défaut (Immich), serveur et apprentissage en retard
+    for nom, depot in (("immich_server", "exemple/galerie-serveur"), ("immich_machine_learning", "exemple/galerie-calcul")):
+        image = f"ghcr.io/{depot}:latest"
+        neuve = reg.publier("ghcr.io", depot, "latest", f"{nom}-20-11")
+        ancienne = f.image(image, "2026-11-10T05:00:00Z", derniere=False, empreinte=empreinte(f"{nom}-10-11"))
+        f.image(image, "2026-11-20T05:00:00Z", empreinte=neuve)
+        f.ajouter(nom, ancienne, image)
     f.ajouter("musique", f.image("ghcr.io/exemple/musique:latest", "2026-11-15T05:00:00Z"), projet="autre")
     return f
 
