@@ -12,7 +12,7 @@ Routes : /health (publique), /api/session, /api/connexion, /api/deconnexion, /ap
 /api/variables-chiffrees (session) ; /externe/sauvegarde, /externe/sauvegardes/{appli} (jeton commun) ;
 0.10 — la sauvegarde regroupée dans l'Anneau : /api/stack, /api/stack/fichier, /api/services/fichier (session) ;
 0.12 — santé des tâches de fond : /health rend aussi version_socle, taches (veille, collecte de nuit, relecture de la
-carte ; messages seulement avec le jeton commun ou une session) et copie_base (null : l'Anneau n'a pas de base) ;
+carte ; messages seulement avec le jeton commun ou une session) et copie_base (la copie de nuit du Journal) ;
 /api/sante/vu (session) ;
 0.13 — versions et nouveautés de la nuit : tâche « versions-publiees » (étiquettes GitHub, chaque heure) ; /api/versions,
 /api/versions/nouveautes, /api/versions/vues (session) ;
@@ -29,6 +29,10 @@ ANNEAU_HA_URL, ANNEAU_HA_WEBHOOK_REVEIL), fiche « Connexion » Home Assistant ;
 0.22 — applis en veille : liste « veille » des réglages (sauvegardée, restaurée), GET /api/veille, POST /api/veille/{cle}
 ({"veille": vrai|faux}), POST /api/veille/{cle}/laisser ; Éteindre et Allumer d'une fiche mettent et sortent de la veille ;
 une appli en veille qui tourne sans ordre donne une tuile « À traiter » (jamais d'arrêt seul) ;
+0.26 — le Journal commun (journal.db ; /api/journal…, module socle journal.py) reçoit les réglages, la restauration, les exports
+chiffrés, le homelab, les ordres donnés aux conteneurs (anciennement seulement journal-ecritures.jsonl, repris) et
+la vérification des mises à jour ; /api/changelog ; POST /api/majs/verifier refuse (409) pendant une vérification en cours ;
+toute écriture venue d'un autre site est refusée (Sec-Fetch-Site, Origin) ;
 puis l'interface. Le chiffrement et le déchiffrement de l'export des variables se font dans la page (HTTPS seulement) :
 le serveur ne reçoit jamais que la clé publique et du texte déjà chiffré.
 """
@@ -47,7 +51,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 import time
 
-from . import atraiter, carte, conteneurs, fiches, maison, majs, registres, reveil as reveils, sauvegardes, stack, versions
+from . import atraiter, carte, conteneurs, ecritures, fiches, journal as historique, maison, majs, registres, reveil as reveils, sauvegardes, stack, versions
 
 from . import __version__
 from .auth import COMMUN, DUREE, Sessions, en_https
@@ -57,6 +61,10 @@ from .veille import Veille
 
 log = logging.getLogger("anneau")
 ETAT: dict = {}
+# 0.26.0 : les routes qui donnent un ordre à un autre service exigent l'Origin EXACT de l'Anneau (`_verifier_origine`, qui note
+# aussi le refus au journal des écritures) : le contrôle général de même origine leur laisse ce soin
+VERIF_MIN_S = 60                 # 0.26.0 : écart minimal entre deux « Vérifier les mises à jour » (secondes)
+ORDRES_STRICTS = ("/api/conteneurs/", "/api/majs/", "/api/veille", "/api/reveil/")
 PUBLIQUES = ("/api/connexion", "/api/session", "/api/ha/etat")   # la dernière a sa propre garde : le secret
 
 
@@ -226,10 +234,7 @@ async def _verifier_majs() -> None:
         try:
             m = ETAT.get("majs")
             if m is not None and m.a_verifier():
-                async with _tour(TACHE_MAJS):
-                    await m.verifier(ETAT["veille"].fichier, ETAT["veille"].versions_des_tuiles())
-                    if m.erreur:
-                        raise RuntimeError(m.erreur)
+                await _verification_majs("automatique")
         except Exception:
             log.exception("Vérification des mises à jour interrompue")
         await asyncio.sleep(300)
@@ -296,6 +301,16 @@ async def cycle(app: FastAPI):
     ETAT.update(cfg=cfg, sessions=Sessions(APPLI, cfg.password, _lire_generation(cfg)), veille=veille,
                 reglages=reglages, verrou_collecte=asyncio.Lock(), conteneurs=gestion, reveil=reveil, majs=mises,
                 reveil_pc=reveil_pc)
+    # 0.26.0 : le Journal commun s'ouvre avant tout geste ; si sa base ne s'ouvre pas, l'Anneau démarre quand même
+    # (journal absent : ses routes répondent 503, aucun geste n'est empêché).
+    ETAT["journal"] = app.state.journal = None
+    ETAT["demarrage"] = datetime.now().astimezone()       # la reprise de l'ancien fichier des ordres s'arrête là
+    try:
+        ETAT["journal"] = app.state.journal = historique.Journal(cfg.data / "journal.db")
+        ETAT["journal"].annuleur("reglage", _defaire_reglage)
+        gestion.vers_journal = _ordre_au_journal
+    except Exception as exc:                       # noqa: BLE001
+        log.warning("journal indisponible (%s)", maison.message_erreur(exc))
     # 0.10.5 : la génération des sessions de l'Anneau sert aussi au cookie commun ; « Se déconnecter » l'augmente
     # et les autres applis la lisent dans /externe/services : les cookies communs d'avant ne valent plus nulle part
     maison.definir_generation_commune(_generation_commune)
@@ -305,8 +320,12 @@ async def cycle(app: FastAPI):
     collecte = asyncio.create_task(_sauvegarde_quotidienne(cfg)) if cfg.veille and cfg.sauvegarde_auto else None
     publiees = asyncio.create_task(_versions_publiees(cfg)) if cfg.veille else None
     verif = asyncio.create_task(_verifier_majs()) if cfg.veille and mises.actif else None
+    # 0.26.0 : l'ancien journal des écritures est repris dans le Journal, en tâche de fond (jamais une raison de ne pas démarrer)
+    reprise = asyncio.create_task(_reprendre_ecritures(cfg.data)) if ETAT["journal"] is not None else None
+    purge = asyncio.create_task(ETAT["journal"].planifier_purge()) if ETAT["journal"] is not None and cfg.veille else None
+    copie = asyncio.create_task(_copie_de_nuit(cfg)) if ETAT["journal"] is not None and cfg.veille else None
     yield
-    for t in (ronde, atlas, collecte, publiees, verif):
+    for t in (ronde, atlas, collecte, publiees, verif, reprise, purge, copie):
         if t:
             t.cancel()
             with suppress(asyncio.CancelledError):
@@ -324,13 +343,44 @@ async def garde(request: Request, appel):
     if chemin.startswith("/api/"):
         if chemin not in PUBLIQUES and not ETAT["sessions"].connecte(request.cookies):
             return JSONResponse({"detail": "Connexion nécessaire."}, status_code=401)
+        # 0.26.0 : toute écriture venue d'un autre site est refusée, quelle que soit la route (le cookie de connexion est
+        # commun à toute la maison). Sauf /api/connexion (le mot de passe est la preuve) ; /api/ha/etat (Home Assistant,
+        # un programme sans en-tête de navigateur, a sa propre garde : le secret) passe puisque rien n'y montre un autre site.
+        # 0.26.0 : contrôle général de même origine partout ; en plus, la vérification stricte (Origin exact) sur tout chemin
+        # sous un préfixe d'ordres, que la route l'appelle ou non (une route ajoutée plus tard est donc déjà gardée).
+        if request.method not in ("GET", "HEAD", "OPTIONS") and chemin != "/api/connexion":
+            try:
+                _origine_permise(request)
+                if chemin.startswith(ORDRES_STRICTS):
+                    _verifier_origine(request)
+            except HTTPException as exc:
+                if chemin.startswith(ORDRES_STRICTS):
+                    _noter_refus(chemin)
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     reponse = await appel(request)
     if chemin.startswith("/api/"):
         reponse.headers["Cache-Control"] = "no-store"
     return reponse
 
 
-# 0.17 : fiches « Connexion » de l'Anneau lui-même (contrat 3) : Réglages › Connexion. Montées après la garde (le dernier
+def _origine_permise(request: Request) -> None:
+    """Origin / Sec-Fetch-Site ne doivent pas montrer un autre site. Sec-Fetch-Site est posé par le navigateur lui-même :
+    fiable même derrière Tailscale Serve ou un relais qui réécrit Host. Sans lui (vieux navigateur, programme), on compare
+    Origin et Host. (Les ordres aux conteneurs exigent en plus l'Origin exact : `_verifier_origine`.)"""
+    site = request.headers.get("sec-fetch-site")
+    if site:
+        if site not in ("same-origin", "none"):
+            raise HTTPException(403, "Demande venue d'un autre site : refusée.")
+        return
+    origine = (request.headers.get("origin") or "").strip()
+    if origine:
+        # l'hôte et le port seulement : derrière un relais qui n'envoie pas X-Forwarded-Proto, le schéma peut différer
+        hotes = {urlsplit(o).netloc.lower() for o in origines_de_l_anneau(request)} | {(request.headers.get("host") or "").lower()}
+        if urlsplit(origine).netloc.lower() not in hotes:
+            raise HTTPException(403, "Ordre refusé : il ne vient pas d'une page de l'Anneau (en-tête Origin).")
+
+
+# 0.17 : fiches « Connexion » de l'Anneau lui-même (contrat 3) : Réglages › Liaisons. Montées après la garde (le dernier
 # middleware ajouté passe en premier) ; accès : session de l'Anneau, ou ANNEAU_CLE.
 CONNEXIONS = maison.Services(APPLI)
 
@@ -456,6 +506,105 @@ CONNEXIONS.ajouter(
 maison.monter_services(app, CONNEXIONS, lambda request: ETAT["sessions"].connecte(request.cookies))
 
 
+@app.middleware("http")
+async def _meme_origine_des_fiches(request: Request, appel):
+    """0.26.0 : « Vérifier » d'une fiche (POST /api/maison/services/{id}/verifier) passe par la route du socle, montée avant
+    la garde : le contrôle de même origine est refait ici, plus à l'extérieur."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path.startswith(maison.CHEMIN_SERVICES + "/"):
+        try:
+            _origine_permise(request)
+        except HTTPException as exc:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    return await appel(request)
+
+
+# ================================================================ journal commun (0.26.0, charte § 11)
+# Une ligne par chose faite, en phrase du quotidien. Origines : « ecran » (un geste de l'écran), « automatique » (la collecte
+# de nuit, ce que l'Anneau constate seul), « externe » (aucune ici : l'Anneau ne reçoit d'ordre de personne).
+
+REGLAGES_LIBELLES = {"heure_sauvegarde": "L'heure de la collecte de nuit", "coffre_adresse": "L'adresse du coffre",
+                     "cle_publique": "La clé de chiffrement", "veille": "La liste des applis en veille"}
+REGLAGES_NON_ANNULABLES = ("cle_publique", "veille")     # l'une garde ses exports lisibles, l'autre part avec des ordres
+
+
+def _noter(quoi: str, phrase: str, origine: str = "ecran", service: str | None = None, avant: dict | None = None,
+           apres: dict | None = None, annulable: bool = False, detail: str | None = None):
+    """Écrit au Journal ; rend le numéro de la ligne (None si le Journal est absent ou en panne : une panne du Journal
+    n'empêche jamais le geste, il est déjà fait)."""
+    j = ETAT.get("journal")
+    if j is None:
+        return None
+    try:
+        return j.ecrire(quoi, phrase, origine, service, avant=avant, apres=apres, annulable=annulable, detail=detail)
+    except Exception as exc:                                       # noqa: BLE001
+        log.warning("geste fait, mais non noté au Journal (%s)", maison.message_erreur(exc))
+        return None
+
+
+def _noter_reglages(avant: dict, apres: dict, debut: str = "Réglage modifié") -> None:
+    """Une ligne annulable pour les réglages ordinaires ; une ligne qui ne garde AUCUNE valeur (non annulable) pour les
+    autres (la clé publique, la liste de veille : l'annulation est le geste inverse sur son propre écran)."""
+    changes = [k for k in apres if apres[k] != avant.get(k)]
+    ordinaires = [k for k in changes if k not in REGLAGES_NON_ANNULABLES]
+    autres = [k for k in changes if k in REGLAGES_NON_ANNULABLES]
+    if ordinaires:
+        noms = ", ".join(REGLAGES_LIBELLES.get(k, "Un réglage") for k in ordinaires)
+        _noter("reglage", f"{debut} : {noms}", "ecran", avant={k: avant.get(k) for k in ordinaires},
+               apres={k: apres[k] for k in ordinaires}, annulable=True)
+    if autres:
+        noms = ", ".join(REGLAGES_LIBELLES.get(k, "Un réglage") for k in autres)
+        _noter("reglage-sans-valeur", f"{debut} : {noms}", "ecran")
+
+
+def _defaire_reglage(avant, apres) -> None:
+    """Annuleur du Journal : remet l'ancienne valeur seulement si la valeur actuelle est encore celle d'après (vérifié et
+    écrit sous le même verrou). Permis en lecture seule : les réglages sont internes à l'Anneau (charte § 8)."""
+    try:
+        ETAT["reglages"].changer_si(apres or {}, avant or {})
+    except maison.ValeurChangee as exc:
+        raise historique.PlusAnnulable("Ce réglage a changé depuis : rien n'a été remis.") from exc
+
+
+def _ordre_au_journal(ligne: dict, texte: str) -> None:
+    """Appelé par `Conteneurs.noter` : un ordre (allumer, éteindre, mettre à jour, réveiller, mise en veille) de plus.
+    La ligne et sa clé de reprise s'écrivent dans une même transaction : l'ancien fichier ne la reprendra pas une seconde fois."""
+    j = ETAT.get("journal")
+    if j is None:
+        return
+    ecritures.ecrire_ordre(j, ligne, texte)
+
+
+HEURE_COPIE_JOURNAL = "02:30"       # heure de Paris, avant la collecte de nuit (03:30 par défaut)
+
+
+async def _copie_de_nuit(cfg: Config) -> None:
+    """0.26.0 : le Journal (journal.db) est copié chaque nuit comme la base d'une appli (socle : maison.planifier_copie), dans
+    <données>/copie-des-bases, que Hyper Backup emporte avec le reste. L'Anneau n'a pas d'autre base."""
+    await maison.planifier_copie(APPLI, [cfg.data / "journal.db"], cfg.data / "copie-des-bases", HEURE_COPIE_JOURNAL)
+
+
+async def _reprendre_ecritures(data: Path) -> None:
+    """Reprise (une fois par ligne) de journal-ecritures.jsonl dans le Journal, dans un fil : le démarrage n'attend pas."""
+    j = ETAT.get("journal")
+    if j is None:
+        return
+    try:
+        n = await asyncio.to_thread(ecritures.reprendre_ecritures, j, data / conteneurs.JOURNAL, ETAT.get("demarrage"))
+        if n:
+            log.info("%d ligne(s) de l'ancien journal des écritures reprises dans le Journal", n)
+    except Exception as exc:                                       # noqa: BLE001
+        log.warning("reprise de l'ancien journal des écritures ratée (%s)", maison.message_erreur(exc))
+
+
+CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"    # dans l'image : /app/CHANGELOG.md (Dockerfile)
+
+
+@app.get("/api/changelog")
+def changelog():
+    """Les 10 dernières versions (Markdown brut, jamais d'HTML) : {"version", "versions": [{version, date, titre, texte}]}."""
+    return {"version": __version__, "versions": maison.lire_changelog(CHANGELOG, 10)}
+
+
 # ================================================================ public
 
 @app.get("/health")
@@ -480,7 +629,7 @@ def _ma_sante(request: Request) -> dict:
     r = _registre()                                  # maison.py plus ancien : même contrat, fait ici
     version_socle = getattr(maison, "VERSION_SOCLE", None) or getattr(maison, "VERSION", None)
     taches = r.etat(avec_messages=_autorise(request)) if r is not None else []
-    return {"version_socle": version_socle, "taches": taches, "copie_base": None}   # l'Anneau n'a pas de base SQLite
+    return {"version_socle": version_socle, "taches": taches, "copie_base": None}   # (maison.py plus ancien : pas de copie)
 
 
 # ================================================================ connexion
@@ -513,6 +662,7 @@ def deconnexion():
         _fichier_generation(ETAT["cfg"]).write_text(str(s.generation))
     except OSError:
         pass  # volume en lecture seule : la déconnexion vaut jusqu'au prochain redémarrage
+    _noter("deconnexion", "Déconnexion : toutes les sessions de l'Anneau sont fermées", "ecran")
     r = JSONResponse({"ok": True})
     r.delete_cookie(s.cookie)
     r.delete_cookie(COMMUN)      # « Se déconnecter » ferme aussi la connexion commune
@@ -753,11 +903,7 @@ async def reveiller(cle: str, request: Request):
     """Réveiller la machine d'une tuile marquée « reveil: true » : session, en-tête Origin de l'Anneau, jamais en lecture
     seule, seulement si elle est éteinte. Le corps est ignoré ; l'identifiant du webhook reste côté serveur."""
     r = ETAT["reveil_pc"]
-    try:
-        _verifier_origine(request)
-    except HTTPException as exc:
-        ETAT["conteneurs"].noter("reveil", cle, f"refusé : {exc.detail}")
-        raise
+    _verifier_origine(request)
     t = _tuile(cle)
     try:
         ordre = await r.ordonner(t, _eteint(t), _lecture_seule(), ETAT["cfg"].reveil_manque())
@@ -808,6 +954,34 @@ def _verifier_origine(request: Request) -> None:
         raise HTTPException(403, "Ordre refusé : il ne vient pas d'une page de l'Anneau (en-tête Origin).")
 
 
+PHRASE_REFUS = "Ordre refusé : il ne vient pas d'une page de l'Anneau"
+
+
+def _noter_refus(chemin: str) -> None:
+    """Un ordre refusé pour son origine. Le chemin vient de la requête, donc d'un autre site : son texte n'est écrit nulle
+    part, sauf une tuile connue, un geste de `conteneurs.GESTES` ou une ligne connue de la liste des mises à jour (des mots
+    de l'Anneau). Sinon : la phrase fixe, origine « externe ». Une ligne de refus par minute au plus."""
+    maintenant = time.time()
+    if maintenant - ETAT.get("refus_le", 0.0) < 60:
+        return
+    ETAT["refus_le"] = maintenant
+    parts = chemin.split("/")                                # ['', 'api', 'conteneurs', cle, geste]
+    try:
+        connue = lambda c: any(t.cle == c for t in ETAT["veille"].fichier.services)
+        if len(parts) == 5 and parts[2] == "conteneurs" and parts[4] in conteneurs.GESTES and connue(parts[3]):
+            ETAT["conteneurs"].noter(parts[4], parts[3], "refusé : " + PHRASE_REFUS)
+            return
+        if len(parts) == 5 and parts[2] == "majs" and parts[4] == "mettre-a-jour" and parts[3] in ETAT["majs"].lignes:
+            ETAT["majs"].noter("refusé : " + PHRASE_REFUS, parts[3])
+            return
+        if len(parts) == 4 and parts[2] in ("veille", "reveil") and connue(parts[3]):
+            ETAT["conteneurs"].noter(parts[2], parts[3], "refusé : " + PHRASE_REFUS)
+            return
+    except Exception:                                        # noqa: BLE001  (jamais une raison d'échouer)
+        pass
+    _noter("refus", PHRASE_REFUS + ".", "externe")
+
+
 def _tuile(cle: str):
     t = next((x for x in ETAT["veille"].fichier.services if x.cle == cle), None)
     if t is None:
@@ -820,11 +994,7 @@ async def ordre_conteneur(cle: str, geste: str, request: Request):
     """Allumer, éteindre, mettre à jour le conteneur d'une tuile. Le nom du conteneur vient de services.yaml (champ
     conteneur:), jamais de la requête : son corps est ignoré."""
     gestion = ETAT["conteneurs"]
-    try:
-        _verifier_origine(request)
-    except HTTPException as exc:
-        gestion.noter(geste, cle, f"refusé : {exc.detail}")
-        raise
+    _verifier_origine(request)
     if geste not in conteneurs.GESTES:
         raise HTTPException(404, "Geste inconnu.")
     t = _tuile(cle)
@@ -841,16 +1011,56 @@ async def ordre_conteneur(cle: str, geste: str, request: Request):
 
 # ================================================================ applis à mettre à jour (0.18)
 
+def _phrase_verification(m) -> str:
+    """Ce que dit la vérification des mises à jour, en une phrase (la même au bouton et au Journal)."""
+    v = m.vue(_lecture_seule())
+    if v.get("erreur"):
+        return "Portainer ne répond pas."
+    n = v.get("nombre", 0)
+    reste = "Tout est à jour." if not n else (f"{n} appli à mettre à jour." if n == 1 else f"{n} applis à mettre à jour.")
+    non = len(v.get("non_verifiees") or [])
+    return reste + (f" {non} image{'s' if non > 1 else ''} non vérifiée{'s' if non > 1 else ''}." if non else "")
+
+
+async def _verification_majs(origine: str) -> str | None:
+    """Lance la vérification des registres (lecture seule) ; rend sa phrase. Une seule à la fois : si une autre tourne (celle
+    de la ronde, ou un second toucher), rend None sans rien lancer. `origine` : « ecran » ou « automatique »."""
+    m = ETAT["majs"]
+    if ETAT.get("majs_en_verification"):
+        return None
+    ETAT["majs_en_verification"] = True
+    try:
+        async with _tour(TACHE_MAJS):
+            await m.verifier(ETAT["veille"].fichier, ETAT["veille"].versions_des_tuiles())
+            if m.erreur and origine == "automatique":
+                raise RuntimeError(m.erreur)
+    finally:
+        ETAT["majs_en_verification"] = False
+    phrase = _phrase_verification(m)
+    # la ronde ne remplit pas le Journal : elle n'y écrit que quand ce qu'elle trouve a changé
+    if origine == "ecran" or ETAT.get("majs_phrase") != phrase:
+        _noter("majs", f"Vérification des mises à jour : {phrase}", origine, "portainer", detail=m.erreur or None)
+    ETAT["majs_phrase"] = phrase
+    return phrase
+
+
 @app.post("/api/majs/verifier")
 async def verifier_majs(request: Request):
-    """« Vérifier maintenant » : relit la stack chez Portainer et les registres (lecture seule)."""
+    """« Vérifier les mises à jour » (Accueil, toujours visible) : relit la stack chez Portainer et les registres (lecture
+    seule), tout de suite. Une vérification déjà en cours : 409 (rien n'est relancé). Le résultat est une phrase
+    (`resultat`), écrite aussi au Journal."""
     _verifier_origine(request)
     m = ETAT["majs"]
     if not m.actif:
-        raise HTTPException(404, "Portainer n'est pas réglé (ANNEAU_PORTAINER_URL, ANNEAU_PORTAINER_CLE).")
-    async with _tour(TACHE_MAJS):
-        await m.verifier(ETAT["veille"].fichier, ETAT["veille"].versions_des_tuiles())
-    return m.vue(_lecture_seule())
+        raise HTTPException(404, "Portainer n'est pas relié : la vérification n'a rien à lire. Voir Réglages › Liaisons.")
+    depuis = m._horloge() - m.lu_t if m.lu_t else None
+    if depuis is not None and 0 <= depuis < VERIF_MIN_S:
+        # une vérification interroge les registres : deux dans la minute ne servent à rien et useraient leurs limites
+        raise HTTPException(409, f"Vérifié il y a {int(depuis)} s : attends une minute entre deux vérifications.")
+    phrase = await _verification_majs("ecran")
+    if phrase is None:
+        raise HTTPException(409, "Une vérification est déjà en cours : attends sa fin.")
+    return {**m.vue(_lecture_seule()), "resultat": phrase}
 
 
 @app.post("/api/majs/{ident}/mettre-a-jour")
@@ -858,11 +1068,7 @@ async def mettre_a_jour_appli(ident: str, request: Request, corps: dict = Body(d
     """Mettre à jour une appli de la liste. `ident` : une ligne de la liste lue par l'Anneau, jamais un nom libre ;
     `protege: true` = la double confirmation d'un conteneur protégé ou d'une base de données."""
     m = ETAT["majs"]
-    try:
-        _verifier_origine(request)
-    except HTTPException as exc:
-        m.noter(f"refusé : {exc.detail}", ident)
-        raise
+    _verifier_origine(request)
     try:
         ordre = await m.ordonner(ident, bool((corps or {}).get("protege") is True), _lecture_seule())
     except conteneurs.Refus as r:
@@ -913,8 +1119,11 @@ async def fiches_verifier(cle: str, service: str):
 @app.post("/api/pannes/vue")
 def panne_vue(corps: dict = Body(...)):
     """« Pris en compte » : la panne reste affichée tant qu'elle dure, mais on sait que tu l'as vue."""
-    if not ETAT["veille"].prendre_en_compte(str(corps.get("cle", ""))):
+    cle = str(corps.get("cle", ""))
+    phrase = next((p.get("phrase") for p in ETAT["veille"].etat().get("pannes", []) if p.get("cle") == cle), "")
+    if not ETAT["veille"].prendre_en_compte(cle):
         raise HTTPException(404, "Cette panne n'est plus en cours.")
+    _noter("panne-vue", f"Panne prise en compte : {phrase}" if phrase else "Panne prise en compte", "ecran")
     return {"ok": True}
 
 
@@ -923,6 +1132,8 @@ def sante_vue(corps: dict = Body(...)):
     """0.12 : « Vu » sur la fiche d'une tuile orange : elle redevient normale jusqu'au prochain changement."""
     if not ETAT["veille"].marquer_vu(str(corps.get("cle", ""))):
         raise HTTPException(404, "Cette tuile n'a rien à surveiller.")
+    nom = next((t.nom for t in ETAT["veille"].fichier.services if t.cle == str(corps.get("cle", ""))), "une tuile")
+    _noter("sante-vue", f"Tuile à surveiller marquée comme vue : {nom}", "ecran")
     return {"ok": True}
 
 
@@ -984,6 +1195,7 @@ async def importer_services(corps: dict = Body(...)):
     except OSError as exc:
         raise HTTPException(500, str(exc)) from exc
     log.info("Fichier des services importé depuis Réglages : %d service(s)", len(fichier.services))
+    _noter("services", f"Fichier des services importé : {len(fichier.services)} services", "ecran")
     return {**await _adopter(ETAT["veille"], fichier), "precedent": PRECEDENT if avant else ""}
 
 
@@ -1038,9 +1250,19 @@ def _noms_eteints() -> set[str]:
 
 async def _collecter(automatique: bool = False) -> dict:
     async with ETAT["verrou_collecte"]:
-        return await sauvegardes.collecter(ETAT["cfg"].data, ETAT["veille"].fichier, _propre(),
-                                           lire=ETAT.get("lire_sauvegarde"), automatique=automatique,
-                                           eteintes=_noms_eteints())
+        d = await sauvegardes.collecter(ETAT["cfg"].data, ETAT["veille"].fichier, _propre(),
+                                        lire=ETAT.get("lire_sauvegarde"), automatique=automatique,
+                                        eteintes=_noms_eteints())
+    # 0.26.0 : une ligne au Journal (la collecte de nuit est « automatique », le bouton « Sauvegarder maintenant » est « ecran »)
+    n, ratees = len(d.get("applis") or []), len(d.get("ratees") or {})
+    phrase = ("Collecte de nuit" if automatique else "Collecte à la demande") + (
+        " : fichier non écrit" if d.get("erreur") else f" : {n} applis lues" + (f", {ratees} non lues" if ratees else ""))
+    _noter("collecte", phrase, "automatique" if automatique else "ecran", detail=d.get("erreur") or None)
+    if d.get("retirees"):                                  # chaque retrait de sauvegarde est noté (le nombre, jamais un nom de fichier)
+        k = d["retirees"]
+        _noter("sauvegarde-retiree", f"{k} ancienne{'s' if k > 1 else ''} sauvegarde{'s' if k > 1 else ''} retirée{'s' if k > 1 else ''} "
+               "(au-delà de celles qui sont gardées)", "automatique" if automatique else "ecran")
+    return d
 
 
 @app.get("/api/reglages")
@@ -1050,11 +1272,17 @@ def lire_reglages():
 
 @app.put("/api/reglages")
 def changer_reglages(corps: dict = Body(...)):
+    brut = corps.get("reglages", corps) if isinstance(corps, dict) else None
+    if isinstance(brut, dict) and any(k in brut for k in REGLAGES_NON_ANNULABLES):
+        # la clé de chiffrement et la liste de veille ont leur écran et leur garde (https, clé actuelle, lecture seule, ordres)
+        raise HTTPException(400, "Ce réglage se change dans son écran (clé de chiffrement : Stack et variables ; applis en veille : Services).")
     try:
         propres = sauvegardes.valider(corps.get("reglages", corps) if isinstance(corps, dict) else corps)
-        return {"reglages": ETAT["reglages"].changer(propres)}
+        avant, apres = ETAT["reglages"].changer_avec_avant(propres)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+    _noter_reglages(avant, {k: apres[k] for k in propres})
+    return {"reglages": apres}
 
 
 @app.get("/api/cle-publique")
@@ -1075,7 +1303,10 @@ def changer_cle(request: Request, corps: dict = Body(...)):
     actuelle = ETAT["reglages"].get("cle_publique")
     if actuelle and cle_age != actuelle and str(corps.get("actuelle", "")).strip() != actuelle:
         raise HTTPException(409, "Une clé publique est déjà posée : pour la remplacer, confirme la clé actuelle.")
-    return {"cle_publique": ETAT["reglages"].changer({"cle_publique": cle_age})["cle_publique"]}
+    avant, apres = ETAT["reglages"].changer_avec_avant({"cle_publique": cle_age})
+    if apres["cle_publique"] != avant.get("cle_publique"):
+        _noter("cle", "Clé de chiffrement posée" if not avant.get("cle_publique") else "Clé de chiffrement remplacée", "ecran")
+    return {"cle_publique": apres["cle_publique"]}
 
 
 @app.get("/externe/sauvegarde")
@@ -1153,10 +1384,13 @@ def restaurer(corps: dict = Body(...)):
         raise HTTPException(400, "Date à restaurer manquante.")
     valeurs = {d["cle"]: d["sauve"] for d in vu["differences"]}
     try:
-        reglages = ETAT["reglages"].changer(sauvegardes.valider(valeurs))
+        propres = sauvegardes.valider(valeurs)
+        avant, reglages = ETAT["reglages"].changer_avec_avant(propres)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     log.info("Réglages de l'Anneau restaurés depuis la sauvegarde du %s : %s", le, ", ".join(valeurs) or "rien à changer")
+    if propres:
+        _noter_reglages(avant, {k: reglages[k] for k in propres}, f"Réglages restaurés depuis la sauvegarde du {historique.date_courte(le)}")
     return {"reglages": reglages, "restaures": sorted(valeurs)}
 
 
@@ -1184,7 +1418,12 @@ async def ranger_variables(request: Request):
     except UnicodeDecodeError:
         raise HTTPException(400, "Seul un fichier chiffré par age, en texte, est accepté.") from None
     try:
-        return sauvegardes.ranger_variables(ETAT["cfg"].data, texte)
+        r = sauvegardes.ranger_variables(ETAT["cfg"].data, texte)
+        _noter("export", ecritures.phrase_export(r["le"], r["taille"]), "ecran")
+        if r["retires"]:
+            _noter("export-retire", f"Anciens exports chiffrés retirés ({len(r['retires'])}) : seuls les {sauvegardes.GARDES_VARIABLES} derniers sont gardés",
+                   "ecran")                       # un geste de l'écran (le rangement d'un export), pas la ronde ; sans nom de fichier
+        return {"nom": r["nom"], "taille": r["taille"]}
     except sauvegardes.Refus as exc:
         raise HTTPException(400, str(exc)) from exc
     except OSError as exc:
@@ -1219,6 +1458,7 @@ async def importer_stack(corps: dict = Body(...)):
     except OSError as exc:
         raise HTTPException(500, f"Le dossier de l'Anneau n'accepte pas l'écriture : {exc}") from exc
     log.info("homelab.yml importé : %d service(s), %d variable(s)", len(e["services"]), len(e["variables"]))
+    _noter("stack", f"Homelab enregistré : {len(e['services'])} services, {len(e['variables'])} variables", "ecran")
     return {**e, "coffre": ETAT["reglages"].get("coffre_adresse")}
 
 
@@ -1265,6 +1505,11 @@ async def relire_carte():
     cfg = ETAT["cfg"]
     await asyncio.to_thread(carte.telecharger, cfg.data, cfg.atlas_depot, cfg.github_jeton)
     return _vue_carte()
+
+
+# ================================================================ journal commun (0.26.0)
+# AVANT la route qui sert l'interface (adresse fourre-tout), APRÈS la garde. Lecture seule : « Annuler » d'un réglage reste permis.
+historique.monter(app, lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies), lambda quoi="": _exiger_ecriture())
 
 
 # ================================================================ interface

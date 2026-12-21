@@ -1,4 +1,6 @@
-// 0.19 : les réglages de l'Anneau en cinq thèmes (choix de Julien du 26/11/2026 : « unifier les réglages »).
+// 0.26 : « Connexions » devient « Liaisons » (l'écran « Connexion » des applis est autre chose : les services que CETTE appli
+// joint) et le Journal commun a son thème ; six thèmes, qui passent à la ligne sur téléphone au lieu de déborder.
+// 0.19 : les réglages de l'Anneau en six thèmes (choix du propriétaire du 26/11/2026 : « unifier les réglages »).
 // Avant : quatre pages qui se renvoyaient l'une à l'autre (Réglages, Variables, Sauvegardes, Carte).
 // Ce fichier ne lit rien : il dit quels thèmes existent, où mènent les anciennes adresses, et résume l'état de chaque
 // thème pour l'accueil (`resumer`, fonction pure, à partir de ce que l'écran a déjà lu).
@@ -7,8 +9,9 @@ export const THEMES = [
   { id: 'services', nom: 'Services', icone: 'services', dit: 'Le fichier des tuiles, les applis en veille, les versions, le bac à sable.' },
   { id: 'stack', nom: 'Stack et variables', icone: 'stack', dit: 'homelab.yml, la clé de chiffrement, les exports chiffrés.' },
   { id: 'sauvegardes', nom: 'Sauvegardes', icone: 'sauvegardes', dit: 'La collecte de nuit, ce qui a changé, restaurer.' },
-  { id: 'connexions', nom: 'Connexions', icone: 'connexions', dit: 'Portainer, Watchtower, GitHub, Home Assistant.' },
+  { id: 'liaisons', nom: 'Liaisons', icone: 'liaisons', dit: 'Portainer, Watchtower, GitHub, Home Assistant : ce que l\'Anneau joint lui-même.' },
   { id: 'maison', nom: 'Maison', icone: 'maison', dit: 'La carte, les disques, les dernières pannes.' },
+  { id: 'journal', nom: 'Journal', icone: 'journal', dit: 'Tout ce que l\'Anneau a changé, avec « Annuler ».' },
 ]
 export const theme = (id) => THEMES.find((t) => t.id === id) || null
 
@@ -18,10 +21,13 @@ export const REDIRECTIONS = {
   '#/sauvegardes': '#/reglages/sauvegardes/liste',
   '#/carte': '#/reglages/maison',
 }
+// 0.26 : l'ancien thème « Connexions » s'appelle « Liaisons » (favoris, liens « À traiter »)
+const ANCIENS_THEMES = { connexions: 'liaisons' }
 
 /** Lit l'adresse : { page: 'anneau' | 'reglages', theme, section } (theme et section vides si absents). */
 export function lireAdresse(hash) {
-  const h = REDIRECTIONS[hash] || hash || ''
+  let h = REDIRECTIONS[hash] || hash || ''
+  h = h.replace(/^#\/reglages\/(connexions)(?=\/|$)/, (_, ancien) => '#/reglages/' + ANCIENS_THEMES[ancien])
   if (/^#\/a-traiter\/?$/.test(h)) return { page: 'a-traiter', theme: '', section: '', adresse: '#/a-traiter' }   // 0.23
   const m = h.match(/^#\/reglages(?:\/([a-z]+))?(?:\/([a-z-]+))?\/?$/)
   if (!m) return { page: 'anneau', theme: '', section: '', adresse: h }
@@ -29,12 +35,14 @@ export function lireAdresse(hash) {
   return { page: 'reglages', theme: t, section: t ? m[2] || '' : '', adresse: t ? `#/reglages/${t}${m[2] ? '/' + m[2] : ''}` : '#/reglages' }
 }
 
+import { dateHeure } from '../dates.ts'
+
 // Niveaux de signal, comme sur l'anneau : panne (rouge lave), action (bleu : quelque chose à faire),
 // traiter (or : à traiter quand tu veux). Une pastille porte toujours un texte : jamais la couleur seule.
 const ORDRE = { panne: 3, action: 2, traiter: 1 }
 const pire = (...s) => s.filter(Boolean).sort((a, b) => ORDRE[b.niveau] - ORDRE[a.niveau])[0] || null
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
-const jour = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '')
+const jour = (iso) => dateHeure(iso)         // « 26 nov. 2026, 03:30 » (lib/dates.ts, jamais Intl à la main)
 
 /** Âge en jours d'un export « AAAA-MM-JJ-….age » (null si illisible). */
 export function ageExport(nom, maintenant = Date.now()) {
@@ -46,10 +54,10 @@ export function ageExport(nom, maintenant = Date.now()) {
  * Résumé de chaque thème pour l'accueil : { chiffre, unite, phrase, signal: { niveau, texte } | null }.
  * Chaque entrée de `lu` peut manquer (lecture ratée) : le thème dit alors « — » plutôt que d'inventer.
  *   etat (/api/etat), sauvegardes (/api/sauvegardes), stack (/api/stack), exports (liste), cle (clé publique),
- *   connexions (/api/maison/services), carte (/api/carte), https (/api/https)
+ *   connexions (/api/maison/services : les liaisons), carte (/api/carte), https (/api/https), journal (/api/journal)
  */
 export function resumer(lu = {}, maintenant = Date.now()) {
-  const { etat, sauvegardes, stack, exports, cle, connexions, carte, https } = lu
+  const { etat, sauvegardes, stack, exports, cle, connexions, carte, https, journal } = lu
   const sortie = {}
 
   // ---- Services
@@ -88,7 +96,7 @@ export function resumer(lu = {}, maintenant = Date.now()) {
     const ratees = d ? Object.keys(d.ratees || {}).length : 0
     sortie.sauvegardes = {
       chiffre: d ? d.applis.length : '—', unite: !d ? '' : d.applis.length <= 1 ? 'appli lue' : 'applis lues',
-      phrase: d ? `Dernière collecte le ${jour(d.le)}, ${d.automatique ? 'de nuit' : 'à la demande'}.` : `Première collecte à ${sauvegardes.heure}.`,
+      phrase: d ? `Dernière collecte : ${jour(d.le)}, ${d.automatique ? 'de nuit' : 'à la demande'}.` : `Première collecte à ${sauvegardes.heure}.`,
       signal: pire(
         d?.erreur && { niveau: 'panne', texte: 'Fichier non écrit' },
         !d && { niveau: 'traiter', texte: 'Aucune collecte' },
@@ -96,14 +104,14 @@ export function resumer(lu = {}, maintenant = Date.now()) {
     }
   } else sortie.sauvegardes = vide()
 
-  // ---- Connexions (Home Assistant compris)
+  // ---- Liaisons (Home Assistant compris)
   if (connexions || etat) {
     const fiches = connexions?.services || []
     const reglees = fiches.filter((f) => f.etat !== 'pas_relie')
     const muettes = fiches.filter((f) => f.etat === 'ne_repond_pas')
     const haAttendu = !!etat?.fraicheur?.ha_attendu
     const haMuet = haAttendu && !etat.fraicheur.ha_recu_le
-    sortie.connexions = {
+    sortie.liaisons = {
       chiffre: connexions ? `${reglees.length}/${fiches.length}` : '—', unite: connexions ? 'reliées' : '',
       phrase: haAttendu ? (etat.fraicheur.ha_recu_le ? 'Home Assistant envoie bien l\'état des machines.' : 'Home Assistant n\'a rien envoyé depuis le démarrage.')
         : 'Home Assistant n\'envoie pas encore l\'état des machines.',
@@ -111,7 +119,7 @@ export function resumer(lu = {}, maintenant = Date.now()) {
         muettes.length && { niveau: 'panne', texte: muettes.length === 1 ? `${muettes[0].nom} ne répond pas` : `${muettes.length} ne répondent pas` },
         haMuet && { niveau: 'panne', texte: 'Home Assistant muet' }),
     }
-  } else sortie.connexions = vide()
+  } else sortie.liaisons = vide()
 
   // ---- Maison
   if (etat || carte) {
@@ -126,6 +134,15 @@ export function resumer(lu = {}, maintenant = Date.now()) {
         carte?.etat?.erreur && { niveau: 'traiter', texte: 'Carte pas relue' }),
     }
   } else sortie.maison = vide()
+
+  // ---- Journal : le nombre de lignes, et la dernière en phrase
+  if (journal) {
+    const l = journal.lignes?.[0]
+    sortie.journal = {
+      chiffre: journal.total ?? 0, unite: (journal.total ?? 0) > 1 ? 'lignes' : 'ligne',
+      phrase: l ? `Dernière : ${l.phrase}` : 'Rien n\'a encore été noté.', signal: null,
+    }
+  } else sortie.journal = vide()
 
   return sortie
 }

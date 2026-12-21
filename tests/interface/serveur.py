@@ -227,6 +227,7 @@ def main_() -> None:
                      transport_versions=httpx.MockTransport(faux_github), lire_fiches=lire_fiches,
                      transport_portainer=portainer.transport(), transport_watchtower=watchtower.transport(),
                      transport_registres=registres_.transport(), transport_ha=httpx.MockTransport(faux_ha))
+    main.VERIF_MIN_S = 0          # 0.26.0 : les tests d'écran vérifient plusieurs fois de suite
     uvicorn.run(main.app, host="127.0.0.1", port=port, log_level="warning")
 
 

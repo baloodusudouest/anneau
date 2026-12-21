@@ -43,8 +43,9 @@ Un seul écran Réglages (la roue, en haut à droite de l'anneau). L'accueil mon
 | Services | `#/reglages/services` | fichier des services (importer, relire, télécharger `services.yaml`), versions des tuiles, bac à sable |
 | Stack et variables | `#/reglages/stack` | `homelab.yml`, clé de chiffrement, chiffrer l'export de Portainer, exports chiffrés, variables de la stack |
 | Sauvegardes | `#/reglages/sauvegardes` | collecte de nuit (heure, « Sauvegarder maintenant », dernière collecte), sauvegardes gardées et ce qui a changé, restaurer les réglages de l'Anneau |
-| Connexions | `#/reglages/connexions` | fiches Portainer, Watchtower, GitHub, Home Assistant ; ce que Home Assistant envoie |
+| Liaisons | `#/reglages/liaisons` | fiches Portainer, Watchtower, GitHub, Home Assistant ; ce que Home Assistant envoie |
 | Maison | `#/reglages/maison` | carte de la maison (pleine largeur), disques, dernières pannes closes ; raccourci « Maison » à côté de la roue |
+| Journal | `#/reglages/journal` | l'historique commun des gestes (réglages, exports, ordres, vérifications), avec l'annulation d'un réglage |
 
 **Stack et variables (0.20)** : le homelab s'importe en fichier ou se colle (bloc Markdown retiré, même vérification) ; sous les valeurs ouvertes (export chiffré ouvert ou export de Portainer collé), « Variables à coller dans Portainer » puis « Homelab avec ses valeurs » (règles de Docker Compose, commentaires intacts, masqué jusqu'à « Afficher », jamais envoyé au serveur).
 
@@ -57,7 +58,7 @@ Dans un thème : le fil, la barre des cinq thèmes (le thème ouvert souligné) 
 - La tuile marquée `reveil: true` (aujourd'hui « Pc de calcul ») a, quand elle est éteinte, un bouton « Réveiller » dans sa fiche ; une appli marquée `besoin: <nom de cette tuile>` (Millésime) le montre aussi dans sa fiche « État ». Un `besoin:` qui ne désigne aucune tuile `reveil: true` est signalé et ignoré.
 - `POST /api/reveil/{tuile}` (session ; en-tête `Origin` de l'Anneau ; jamais en lecture seule ; seulement si la tuile est éteinte ; corps ignoré) appelle `POST {ANNEAU_HA_URL}/api/webhook/{ANNEAU_HA_WEBHOOK_REVEIL}` sans corps. Home Assistant envoie le paquet Wake-on-LAN. L'Anneau n'a aucun jeton de Home Assistant.
 - Suivi par la sonde habituelle de la tuile (ronde pressée à 5 s) : « Réveillé : il répond. », ou au-delà de 3 min « Pas réveillé : vérifie le Wake-on-LAN… ». Après un réveil raté, un nouvel ordre attend 1 min.
-- Réglages › Connexions › Home Assistant › « Vérifier » : `GET {ANNEAU_HA_URL}/api/` (401 attendu = Home Assistant répond). **N'appelle jamais le webhook.**
+- Réglages › Liaisons › Home Assistant › « Vérifier » : `GET {ANNEAU_HA_URL}/api/` (401 attendu = Home Assistant répond). **N'appelle jamais le webhook.**
 - Chaque ordre (refusé, lancé, fini, perdu) va au journal des écritures (`quoi: reveil`).
 - Côté Home Assistant : paquet `ha/packages/systeme/reveil_pc.yaml` (intégration `wake_on_lan`, webhook `local_only`, secrets `pc_calcul_mac` et `reveil_pc_webhook`), à recopier dans `/config/packages/systeme/`. Prérequis : Wake-on-LAN dans le BIOS et la carte réseau du PC, démarrage rapide de Windows désactivé ; essayer d'abord à la main (`wake_on_lan.send_magic_packet`).
 
@@ -121,7 +122,7 @@ Pour ne pas laisser tourner une appli qui sert peu (le Bac à sable…), et pour
 - **Écran** : tuile grise « éteint » (« Ouvrir » remplacé par « Allumer » et « Allumer et mettre à jour », âge de l'image), « démarrage… », « mise à jour en cours… », puis « déjà à jour » ou « image du 20/11 → 21/11 ». Fiche « Conteneur » (fiche de la tuile, ou bouton « État » quand l'appli est dans le cadre) : mémoire et processeur, avertissement si redémarrage `always`, rappel « un redéploiement de la stack le rallume ». Confirmation avant Éteindre et Mettre à jour.
 - **Panne et sauvegarde** : un conteneur `exited` n'est jamais « en panne », et n'est pas demandé à la collecte de la nuit (« éteinte, pas sauvegardée cette nuit », pas de « Sauvegarde ratée »).
 - **Journal des écritures** : `journal-ecritures.jsonl` (une ligne JSON par ordre refusé, lancé, fini : `quand`, `quoi`, `tuile`, `resultat`, `conteneur`).
-- **Réglages › Connexions** : fiches Portainer, Watchtower, GitHub et Home Assistant (0.19) (ce que l'Anneau y lit et y écrit, « Vérifier »). « Vérifier » Watchtower n'envoie jamais `/v1/update` : `GET /v1/containers` puis `/v1/metrics` (s'ils sont activés, le jeton est vérifié), sinon « adresse et jeton présents ».
+- **Réglages › Liaisons** : fiches Portainer, Watchtower, GitHub et Home Assistant (0.19) (ce que l'Anneau y lit et y écrit, « Vérifier »). « Vérifier » Watchtower n'envoie jamais `/v1/update` : `GET /v1/containers` puis `/v1/metrics` (s'ils sont activés, le jeton est vérifié), sinon « adresse et jeton présents ».
 
 ## Home Assistant (facultatif)
 

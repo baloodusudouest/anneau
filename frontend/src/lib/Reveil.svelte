@@ -44,9 +44,9 @@
 {#if montrer}
 <section class="reveil" aria-label={'Réveil de ' + cible.nom}>
   {#if besoin}
-    <p class="text-sm">{appli || 'Cette appli'} a besoin de <strong>{cible.nom}</strong>, {attente ? 'qui se réveille.' : 'qui est éteint.'}</p>
+    <p class="text-secondaire">{appli || 'Cette appli'} a besoin de <strong>{cible.nom}</strong>, {attente ? 'qui se réveille.' : 'qui est éteint.'}</p>
   {/if}
-  <p class="text-sm" role="status">
+  <p class="text-secondaire" role="status">
     {#if attente}<span class="tourne" aria-hidden="true"></span>{ordre.phrase}
     {:else if ordre}<span class:text-destructive={ordre.etat !== 'fini'}>{ordre.phrase}</span>
     {:else if !besoin}Éteint.{/if}
@@ -55,22 +55,22 @@
     <div class="boutons">
       <Button class="h-10 px-4" onclick={demander} disabled={envoi || !r.possible}>Réveiller {cible.nom}</Button>
     </div>
-    {#if !r.possible && r.raison}<p class="text-sm text-muted-foreground">Pas de bouton : {r.raison}</p>{/if}
+    {#if !r.possible && r.raison}<p class="text-secondaire text-muted-foreground">Pas de bouton : {r.raison}</p>{/if}
   {/if}
-  {#if message}<p class="text-sm text-destructive" role="alert">{message}</p>{/if}
+  {#if message}<p class="text-secondaire text-destructive" role="alert">{message}</p>{/if}
 </section>
 
 {#if confirmer}
   <div class="voile">
     <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-reveil" aria-describedby="texte-reveil">
       <h2 id="titre-reveil" class="plume">Réveiller {cible.nom} ?</h2>
-      <div id="texte-reveil" class="grid gap-2 text-sm">
+      <div id="texte-reveil" class="grid gap-2 text-secondaire">
         <p>Home Assistant envoie le signal de réveil par le réseau de la maison. Il répond d'habitude en une à deux minutes.</p>
         <p class="text-muted-foreground">L'Anneau suit son réveil pendant 3 minutes. Il ne l'éteint jamais.</p>
       </div>
       <div class="boutons">
-        <Button class="h-11 px-5 text-base" bind:ref={boutonOui} onclick={lancer}>Réveiller</Button>
-        <Button class="h-11 px-5 text-base" variant="outline" onclick={annuler}>Annuler</Button>
+        <Button class="h-11 px-5 text-courant" bind:ref={boutonOui} onclick={lancer}>Réveiller</Button>
+        <Button class="h-11 px-5 text-courant" variant="outline" onclick={annuler}>Annuler</Button>
       </div>
     </div>
   </div>

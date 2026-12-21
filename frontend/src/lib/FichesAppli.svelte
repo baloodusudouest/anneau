@@ -63,13 +63,13 @@
 <section class="fiches-appli" aria-label={'Connexion de ' + nom}>
   <h2 class="etiquette">Connexion</h2>
   {#if erreur}
-    <p class="text-sm text-destructive" role="alert">{erreur}</p>
+    <p class="text-secondaire text-destructive" role="alert">{erreur}</p>
   {:else if !r}
-    <p class="text-sm text-muted-foreground" role="status">Lecture des fiches de {nom}…</p>
+    <p class="text-secondaire text-muted-foreground" role="status">Lecture des fiches de {nom}…</p>
   {:else if r.etat !== 'ok'}
-    <p class="text-sm text-muted-foreground" role="status">{r.phrase}</p>
+    <p class="text-secondaire text-muted-foreground" role="status">{r.phrase}</p>
   {:else if !services.length}
-    <p class="text-sm text-muted-foreground">{nom} ne dépend d'aucun service extérieur.</p>
+    <p class="text-secondaire text-muted-foreground">{nom} ne dépend d'aucun service extérieur.</p>
   {:else if !enTuiles}
     <Repliable titre={'Services de ' + nom} nombre={services.length}>
       <ul class="grid gap-3" aria-label={'Services de ' + nom}>
@@ -89,7 +89,7 @@
               <span aria-hidden="true" class="size-2.5 shrink-0 rounded-full {voyant(s.etat)}"></span>
               <span class="font-medium leading-tight">{s.nom}</span>
             </span>
-            <span class="text-sm {s.etat === 'ne_repond_pas' ? 'text-destructive' : 'text-muted-foreground'}">{MOTS[s.etat] ?? s.etat}</span>
+            <span class="text-secondaire {s.etat === 'ne_repond_pas' ? 'text-destructive' : 'text-muted-foreground'}">{MOTS[s.etat] ?? s.etat}</span>
           </button>
         </li>
       {/each}
@@ -102,7 +102,7 @@
       </div>
     {/if}
   {/if}
-  <p class="mt-2 text-xs text-muted-foreground">Synchroniser et les autres gestes qui écrivent se font dans {nom}.</p>
+  <p class="mt-2 text-petit text-muted-foreground">Synchroniser et les autres gestes qui écrivent se font dans {nom}.</p>
 </section>
 
 <style>

@@ -1,0 +1,4 @@
+# Boutons natifs permis (chemin relatif à frontend/src  # raison)
+lib/Cercle.svelte  # anneau dessiné en SVG : le nom de chaque famille est un texte courbe sur un arc (role="button" sur un <text>), pas un bouton de formulaire ; aucun <button> natif
+lib/FichesAppli.svelte  # une seule balise : la tuile d'un service (carte entière : voyant, nom, état), pas un geste de formulaire
+pages/Anneau.svelte  # cinq balises seulement, toutes dessinées : la bague d'or de retour (SVG), l'icône de chaque famille dans la colonne, la pastille d'un service (icône, nom, phrase du conteneur : deux dispositions), la tuile « À traiter » d'une appli (nom et grand nombre). Tout geste (Réglages, Ouvrir en grand, État, Relire, Voir, Vu, Pris en compte…) est un Button ; tests/test_026.py plafonne à cinq

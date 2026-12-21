@@ -136,10 +136,11 @@ def test_reglages_defauts_put_et_types(client):
     r = client.put("/api/reglages", json={"reglages": {"heure_sauvegarde": "04:15"}})
     assert r.status_code == 200 and r.json()["reglages"]["heure_sauvegarde"] == "04:15"
     for faux in ({"heure_sauvegarde": "25:00"}, {"heure_sauvegarde": 4}, {"heure_sauvegarde": "4h"},
-                 {"cle_publique": "pas-une-cle"}, {"cle_publique": "AGE-SECRET-KEY-1" + "Q" * 58}):
+                 {"cle_publique": "pas-une-cle"}, {"cle_publique": "AGE-SECRET-KEY-1" + "Q" * 58}, {"veille": "x"}):
         r = client.put("/api/reglages", json={"reglages": faux})
         assert r.status_code == 400 and r.json()["detail"], faux
-    assert "clé privée" in client.put("/api/reglages", json={"reglages": {"cle_publique": "AGE-SECRET-KEY-1ABC"}}).json()["detail"]
+    # 0.26.0 : la clé publique et la liste de veille ne se changent plus ici (leur écran a sa garde) ; la clé privée non plus
+    assert "dans son écran" in client.put("/api/reglages", json={"reglages": {"cle_publique": "AGE-SECRET-KEY-1ABC"}}).json()["detail"]
     assert client.get("/api/reglages").json()["reglages"]["heure_sauvegarde"] == "04:15"
 
 

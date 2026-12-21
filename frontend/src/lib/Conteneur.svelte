@@ -11,6 +11,7 @@
   // n'envoie que la clé de la tuile et le geste, jamais un nom de conteneur.
   import { tick } from 'svelte'
   import { api } from '$lib/api.js'
+  import { dateCourte } from '$lib/dates.ts'
   import { Button } from '$lib/components/ui/button/index.js'
 
   let { s, onfait } = $props()
@@ -24,9 +25,8 @@
 
   const enCours = $derived(c?.ordre?.etat === 'en_cours')
   const eteint = $derived(c?.statut === 'exited')
-  const date = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '')
+  const date = (iso) => dateCourte(iso)
   const mo = (n) => (n == null ? '' : n < 1073741824 ? `${Math.round(n / 1048576)} Mo` : `${(n / 1073741824).toFixed(1).replace('.', ',')} Go`)
-  const age = (n) => (n == null ? '' : n === 0 ? "aujourd'hui" : n === 1 ? 'il y a 1 jour' : `il y a ${n} jours`)
   const TEXTES = {
     eteindre: { titre: (n) => `Mettre ${n} en veille ?`, oui: 'Mettre en veille' },
     'mettre-a-jour': { titre: (n) => `Mettre à jour ${n} ?`, oui: 'Mettre à jour' },
@@ -68,20 +68,20 @@
 <section class="conteneur" aria-label={'Conteneur de ' + s.nom}>
   <h2 class="etiquette">Conteneur</h2>
   {#if !c.gerable}
-    <p class="text-sm text-muted-foreground">Pas de bouton : {c.pourquoi}.</p>
+    <p class="text-secondaire text-muted-foreground">Pas de bouton : {c.pourquoi}.</p>
   {:else}
-    <p class="text-sm" role="status">
+    <p class="text-secondaire" role="status">
       {#if enCours}<span class="tourne" aria-hidden="true"></span>{c.ordre.phrase}
-      {:else if eteint}{c.en_veille ? 'En veille' : 'Éteint'}{c.image_date ? ` · image du ${date(c.image_date)}, ${age(c.image_age)}` : ''}.
+      {:else if eteint}{c.en_veille ? 'En veille' : 'Éteint'}{c.image_date ? ` · image du ${date(c.image_date)}` : ''}.
       {:else}Allumé{c.image_date ? ` · image du ${date(c.image_date)}` : ''}{stats ? ` · mémoire ${mo(stats.memoire)} · processeur ${String(stats.processeur).replace('.', ',')} %` : ''}.{/if}
     </p>
     {#if c.ordre && !enCours}
-      <p class="text-sm" class:text-destructive={c.ordre.etat !== 'fini'}>Dernier ordre : {c.ordre.phrase}{c.ordre.detail ? ` (${c.ordre.detail})` : ''}</p>
+      <p class="text-secondaire" class:text-destructive={c.ordre.etat !== 'fini'}>Dernier ordre : {c.ordre.phrase}{c.ordre.detail ? ` (${c.ordre.detail})` : ''}</p>
     {:else if enCours && c.ordre.detail}
-      <p class="text-sm text-muted-foreground">{c.ordre.detail}</p>
+      <p class="text-secondaire text-muted-foreground">{c.ordre.detail}</p>
     {/if}
     {#if c.lecture_seule}
-      <p class="text-sm text-muted-foreground">Lecture seule : l'Anneau ne donne aucun ordre à Portainer.</p>
+      <p class="text-secondaire text-muted-foreground">Lecture seule : l'Anneau ne donne aucun ordre à Portainer.</p>
     {/if}
     <div class="boutons">
       {#if eteint}
@@ -92,22 +92,22 @@
         {#if c.maj}<Button class="h-10 px-4" variant="outline" onclick={(ev) => demander('mettre-a-jour', ev)} disabled={attente || enCours || c.lecture_seule}>Mettre à jour</Button>{/if}
       {/if}
     </div>
-    {#if !c.maj && c.maj_pourquoi}<p class="text-sm text-muted-foreground">{c.maj_pourquoi}</p>{/if}
-    {#if message}<p class="text-sm text-destructive" role="alert">{message}</p>{/if}
+    {#if !c.maj && c.maj_pourquoi}<p class="text-secondaire text-muted-foreground">{c.maj_pourquoi}</p>{/if}
+    {#if message}<p class="text-secondaire text-destructive" role="alert">{message}</p>{/if}
     {#if c.redemarrage === 'always'}
-      <p class="text-sm avert">Redémarrage « always » : éteint, il se rallumera au redémarrage du NAS.</p>
+      <p class="text-secondaire avert">Redémarrage « always » : éteint, il se rallumera au redémarrage du NAS.</p>
     {/if}
-    {#if c.compagnons?.length}<p class="text-xs text-muted-foreground">Compagnons : {c.compagnons.join(', ')} (arrêtés après l'appli, démarrés avant elle ; jamais s'ils servent une autre appli allumée).</p>{/if}
-    <p class="text-xs text-muted-foreground">En veille, un redéploiement de la stack le rallume : l'Anneau le dit dans « À traiter ». Mettre à jour demande à Watchtower la dernière image (sans relire la stack), même en veille.</p>
+    {#if c.compagnons?.length}<p class="text-petit text-muted-foreground">Compagnons : {c.compagnons.join(', ')} (arrêtés après l'appli, démarrés avant elle ; jamais s'ils servent une autre appli allumée).</p>{/if}
+    <p class="text-petit text-muted-foreground">En veille, un redéploiement de la stack le rallume : l'Anneau le dit dans « À traiter ». Mettre à jour demande à Watchtower la dernière image (sans relire la stack), même en veille.</p>
   {/if}
-  {#if c.erreur}<p class="text-xs text-muted-foreground">Portainer : {c.erreur}.</p>{/if}
+  {#if c.erreur}<p class="text-petit text-muted-foreground">Portainer : {c.erreur}.</p>{/if}
 </section>
 
 {#if confirmer}
   <div class="voile">
     <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-confirmer" aria-describedby="texte-confirmer">
       <h2 id="titre-confirmer" class="plume">{TEXTES[confirmer].titre(s.nom)}</h2>
-      <div id="texte-confirmer" class="grid gap-2 text-sm">
+      <div id="texte-confirmer" class="grid gap-2 text-secondaire">
         {#if confirmer === 'eteindre'}
           <p>Ses données restent sur le disque. En veille, sa tuile reste grise, jamais rouge, et la sauvegarde de nuit le saute.</p>
           {#if c.compagnons?.length}<p>Ses compagnons ({c.compagnons.join(', ')}) s'arrêtent après lui, sauf ceux qui servent une autre appli allumée.</p>{/if}
@@ -121,8 +121,8 @@
         {/if}
       </div>
       <div class="boutons">
-        <Button class="h-11 px-5 text-base" bind:ref={boutonOui} onclick={() => lancer(confirmer)}>{TEXTES[confirmer].oui}</Button>
-        <Button class="h-11 px-5 text-base" variant="outline" onclick={annuler}>Annuler</Button>
+        <Button class="h-11 px-5 text-courant" bind:ref={boutonOui} onclick={() => lancer(confirmer)}>{TEXTES[confirmer].oui}</Button>
+        <Button class="h-11 px-5 text-courant" variant="outline" onclick={annuler}>Annuler</Button>
       </div>
     </div>
   </div>

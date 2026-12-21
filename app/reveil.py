@@ -8,7 +8,7 @@ Choix de Julien (26/11/2026, grill puis conseil) :
 - réveiller seulement, jamais éteindre ; confirmé à l'écran ; jamais en lecture seule ;
 - l'identifiant du webhook (ANNEAU_HA_WEBHOOK_REVEIL) ne sort jamais : ni à l'écran, ni au journal, ni dans une trace ;
 - suivi : la sonde habituelle de la tuile ; « répond » = réveillé ; au-delà de 3 min : « pas réveillé ».
-« Vérifier » (fiche Connexions) ne déclenche jamais le webhook : il regarde seulement que Home Assistant répond.
+« Vérifier » (fiche Liaisons) ne déclenche jamais le webhook : il regarde seulement que Home Assistant répond.
 """
 from __future__ import annotations
 

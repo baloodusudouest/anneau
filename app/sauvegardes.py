@@ -429,7 +429,6 @@ def retention(data: Path) -> list[str]:
     et de l'année (10 au plus), et les 5 dernières « à la demande » ; rend les noms retirés."""
     noms = [f.stem for f in dossier(data).glob("*.json")]
     autos = _autos(data)
-    lisibles = {n for n, _ in autos}
     manuelles = sorted(n for n in noms if RE_MANUELLE.match(n) and date_valide(n[:10]))
     garder = {n for n, _ in autos[-GARDES_JOURS:]} | set(manuelles[-GARDES_MANUELLES:])
     if not any(d.get("complete") for _, d in autos):
@@ -496,15 +495,16 @@ async def collecter(data: Path, fichier, propre: dict, jeton: str | None = None,
     if eteintes_ici:
         contenu["eteintes"] = eteintes_ici
     erreur = ""
+    retirees = 0
     try:
         _ecrire_atomique(dossier(data) / f"{nom}.json", json.dumps(contenu, ensure_ascii=False, indent=1))
-        retention(data)
+        retirees = len(retention(data))
     except OSError as exc:
         erreur = str(exc) or exc.__class__.__name__
     e = lire_etat(data)
     derniere = {"le": contenu["le"], "fichier": f"{nom}.json", "applis": sorted(applis), "ratees": ratees,
                 "eteintes": eteintes_ici, "erreur": erreur, "automatique": automatique,
-                "complete": complete, "inchangees": inchangees}
+                "complete": complete, "inchangees": inchangees, "retirees": retirees}
     e["derniere"] = derniere
     if automatique:
         e["auto_le"] = jour
@@ -600,9 +600,12 @@ def ranger_variables(data: Path, texte: str, maintenant: datetime | None = None)
         nom = f"{base_nom}-{n}.age"
     _ecrire_atomique(dossier_variables(data) / nom, texte)
     exports = sorted(dossier_variables(data).glob("*.age"))
+    retires = []
     for f in exports[:-GARDES_VARIABLES]:
         f.unlink(missing_ok=True)
-    return {"nom": nom, "taille": len(texte.encode("utf-8"))}
+        retires.append(f.name)
+    # 0.26.0 : « le » (l'instant du rangement) et « retires » (les plus anciens, au-delà de GARDES_VARIABLES) servent au Journal
+    return {"nom": nom, "taille": len(texte.encode("utf-8")), "le": t.isoformat(timespec="seconds"), "retires": retires}
 
 
 def liste_variables(data: Path) -> list[dict]:

@@ -102,7 +102,7 @@ def test_1_l_anneau_porte_les_familles_en_texte(page):
     attendre_centre(page, "Tout va bien")
     assert [t.text_content().strip() for t in page.locator("text.famille").all()] == ["Proches", "Hôte", "Photos", "Médias", "Maison", "Collecte", "Machines"]   # 0.22.6 : Hôte
     assert page.locator("svg.anneau svg, svg.anneau image").count() == 0             # rien que du texte sur l'anneau
-    assert "Dernière vérification il y a" in page.get_by_role("status").first.inner_text()
+    assert "Dernière vérification" in page.get_by_role("status").first.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth") <= ECRANS[page.ecran]["width"]
 
 
@@ -330,7 +330,7 @@ def test_9_reglages_sauvegarde_et_tuile_a_traiter(page, monde):
     rest.get_by_role("button", name="Voir les différences").click()        # les dates sont relues après la collecte
     rest.get_by_label("Différences").wait_for()
     assert "05:00 → 04:10" in rest.get_by_label("Différences").inner_text()
-    rest.get_by_role("button", name="Restaurer", exact=True).click()
+    rest.get_by_role("button", name="Restaurer ces réglages").click()
     page.locator("#message-restaurer", has_text="restaurés").wait_for()
     assert page.get_by_label("Heure de la collecte").input_value() == "04:10"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -360,8 +360,8 @@ def test_10_page_sauvegardes(page):
     assert "heure_sauvegarde" in region.inner_text()
     assert "2 appli(s) ratée(s)" in region.get_by_role("alert", name="Applis ratées").inner_text()
     assert region.get_by_role("link", name="Télécharger").count() == 1
-    page.get_by_label("Seulement les applis qui ont changé").check()
-    page.get_by_label("Seulement les applis qui ont changé").uncheck()
+    assert page.get_by_label("Seulement les applis qui ont changé").count() == 0          # 0.26 : plus de case, plus de « Relire la liste »
+    assert page.get_by_role("button", name="Relire la liste").count() == 0
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
@@ -396,8 +396,8 @@ def test_11_page_variables(page, monde, tmp_path):
     page.get_by_role("button", name="Générer une paire de clés").click()
     privee = page.get_by_label("Clé privée neuve").input_value()
     assert privee.startswith("AGE-SECRET-KEY-1")
-    page.get_by_role("button", name="Utiliser cette paire").click()
-    page.locator("#message-variables", has_text="Range d'abord").wait_for()
+    # 0.26 : tant que la case n'est pas cochée, « Utiliser cette paire » est en pourtour seul (aria-disabled), pas un bouton plein grisé
+    assert page.get_by_role("button", name="Utiliser cette paire").get_attribute("aria-disabled") == "true"
     page.get_by_label("Je l'ai rangée hors de la maison").check()
     if page.get_by_label("Remplacer la clé actuelle", exact=False).count():     # 2e écran : une clé est déjà posée
         page.get_by_role("button", name="Utiliser cette paire").click()
@@ -410,23 +410,25 @@ def test_11_page_variables(page, monde, tmp_path):
     # chiffrer et ranger : seul du texte chiffré part
     envois = []
     page.on("request", lambda r: envois.append(r.post_data or "") if r.method in ("POST", "PUT") else None)
-    page.get_by_label("Export de Portainer à chiffrer").fill("TZ=Europe/Paris\nMAISON_PASSWORD=secret-de-test-123456\nANCIENNE=1\n")
+    page.get_by_label("Environnement de Portainer").fill("TZ=Europe/Paris\nMAISON_PASSWORD=secret-de-test-123456\nANCIENNE=1\n")
     page.get_by_role("button", name="Chiffrer et ranger").click()
     page.locator("#message-variables", has_text="Export chiffré et rangé").wait_for()
     assert envois and all("secret-de-test" not in e for e in envois) and any("BEGIN AGE ENCRYPTED FILE" in e for e in envois)
-    assert page.get_by_label("Export de Portainer à chiffrer").input_value() == ""
+    assert page.get_by_label("Environnement de Portainer").input_value() == ""
     # le fichier rangé s'ouvre avec l'outil age et la clé privée
-    nom = page.get_by_label("Liste des exports").locator("label").first.inner_text().split(" · ")[0].strip()
-    rangé = next((monde[1] / "data" / "sauvegardes" / "variables").glob(nom))
+    ligne = page.get_by_label("Liste des exports").get_by_role("listitem").first
+    assert re.match(r"Export chiffré · \d{1,2} \S+ \d{4}, \d\d:\d\d · [\d,]+ (o|Ko)", ligne.inner_text()), ligne.inner_text()
+    assert ".age" not in page.get_by_label("Liste des exports").inner_text() and ligne.get_by_role("radio").count() == 0   # 0.26 : ni nom de fichier ni bouton radio
+    rangé = max((monde[1] / "data" / "sauvegardes" / "variables").glob("*.age"), key=lambda f: f.stat().st_mtime)
     if shutil.which("age"):                                                   # installé par la construction sur GitHub
         (tmp_path / "cle.txt").write_text(privee + "\n")
         clair = subprocess.run(["age", "-d", "-i", str(tmp_path / "cle.txt"), str(rangé)], capture_output=True, text=True)
         assert clair.returncode == 0 and "MAISON_PASSWORD=secret-de-test-123456" in clair.stdout
     # l'ouvrir dans la page : valeurs masquées, manquantes, inconnues, copie pour Portainer
-    page.get_by_label("Clé privée (jamais gardée ni envoyée)").fill(privee)
-    page.get_by_role("button", name="Ouvrir", exact=True).click()
+    page.get_by_label("Clé privée, pour ouvrir un export").fill(privee)
+    page.get_by_label("Liste des exports").get_by_role("button", name=re.compile("^Ouvrir")).first.click()
     page.locator("#message-variables", has_text="ouvert : 3 variable(s)").wait_for()
-    assert page.get_by_label("Clé privée (jamais gardée ni envoyée)").input_value() == ""
+    assert page.get_by_label("Clé privée, pour ouvrir un export").input_value() == ""
     groupe = page.get_by_role("group", name="Valeurs ouvertes")
     assert "ANCIENNE" in groupe.inner_text() and "Toutes les variables à remplir ont une valeur." in groupe.inner_text()
     page.get_by_label("Chercher une variable").fill("MAISON")
@@ -617,7 +619,7 @@ def test_15_nouveautes_de_la_nuit_puis_vu_et_section_versions(page, monde):
     fenetre = page.get_by_role("dialog", name="Mis à jour depuis votre dernière visite")
     fenetre.wait_for()
     texte = fenetre.inner_text()
-    assert "Arbre" in texte and f"→ {apres}" in texte and re.search(r"\((cette nuit|aujourd'hui|hier|le \d\d/\d\d), \d\d:\d\d\)", texte)
+    assert "Arbre" in texte and f"→ {apres}" in texte and re.search(r"\((à l'instant|il y a [^)]+|\d{1,2} \S+ \d{4}, \d\d:\d\d)\)", texte)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.screenshot(path=f"/tmp/nouveautes-{page.ecran}.png")
     fenetre.get_by_role("button", name="Vu", exact=True).click()
@@ -763,7 +765,7 @@ def test_017_conteneur_eteindre_allumer_mettre_a_jour(page):
         etat.click()
     zone = page.get_by_role("region", name="Conteneur de " + nom)
     zone.get_by_text(re.compile("mémoire 260 Mo · processeur 40 %")).wait_for()
-    assert "image du 10/11" in zone.inner_text() and "redéploiement de la stack le rallume" in zone.inner_text()
+    assert "image du 10 nov. 2026" in zone.inner_text() and "redéploiement de la stack le rallume" in zone.inner_text()
     if nom == "Séries":
         assert "se rallumera au redémarrage du NAS" in zone.inner_text()
     # 0.22 : « Mettre en veille » : fenêtre de confirmation ; « Annuler » ne fait rien
@@ -780,7 +782,7 @@ def test_017_conteneur_eteindre_allumer_mettre_a_jour(page):
     # en veille : la fiche propose Démarrer (sans confirmation) et Mettre à jour, à la place de « Ouvrir »
     zone.get_by_role("button", name="Démarrer", exact=True).wait_for(timeout=15000)
     assert zone.get_by_role("button", name="Mettre à jour").count() == 1
-    zone.get_by_text(re.compile(r"image du 10/11, il y a \d+ jours")).wait_for(timeout=15000)   # l'ordre fini : l'âge de l'image
+    zone.get_by_text("image du 10 nov. 2026").first.wait_for(timeout=15000)   # l'ordre fini : l'âge de l'image
     etat.click()                                                     # fiche de la tuile (plus de cadre : elle est en veille)
     fiche = page.get_by_role("region", name=nom, exact=True)
     fiche.get_by_text("est en veille").wait_for(timeout=15000)
@@ -805,7 +807,7 @@ def test_017_conteneur_eteindre_allumer_mettre_a_jour(page):
     pastille.get_by_text("mise à jour en cours…").wait_for()
     assert pastille.locator(".tourne").count() == 1
     assert not _deborde(page)
-    pastille.get_by_text("image du 10/11 → 20/11").wait_for(timeout=20000)
+    pastille.get_by_text("image du 10 nov. 2026 → 20 nov. 2026").wait_for(timeout=20000)
     zone.get_by_role("button", name="Mettre à jour").click()
     page.get_by_role("dialog").get_by_role("button", name="Mettre à jour").click()
     pastille.get_by_text("mise à jour en cours…").wait_for()
@@ -825,10 +827,11 @@ def test_017_conteneur_eteindre_allumer_mettre_a_jour(page):
 def test_018_reglages_connexion_portainer(page):
     """0.17 : Réglages › Connexion : la fiche Portainer (ce que l'Anneau lit et écrit), « Vérifier ».
     0.17.1 : la fiche Watchtower ; « Vérifier » sans effet (adresse et jeton présents).
-    0.19 : dans Réglages › Connexions, avec la fiche Home Assistant (Vérifier n'appelle jamais le webhook)."""
-    page.goto(page.url.split("#")[0] + "#/reglages/connexions")
-    page.get_by_role("heading", level=1, name="Connexions").wait_for()
-    zone = page.get_by_role("region", name="Connexion", exact=True)
+    0.19 : dans Réglages › Liaisons, avec la fiche Home Assistant (Vérifier n'appelle jamais le webhook)."""
+    page.goto(page.url.split("#")[0] + "#/reglages/connexions")                 # l'ancienne adresse mène à Liaisons
+    page.get_by_role("heading", level=1, name="Liaisons").wait_for()
+    assert page.url.endswith("#/reglages/liaisons"), page.url
+    zone = page.get_by_role("region", name="Liaisons", exact=True)
     ouvrir_repliable(zone, "Services joints")                                        # 0.24 : la liste est repliée au départ
     zone.get_by_text("conteneur:", exact=False).first.wait_for()
     assert "arrêter ou démarrer ce seul conteneur" in zone.inner_text() and "GitHub" in zone.inner_text()
@@ -910,7 +913,7 @@ def test_019_applis_a_mettre_a_jour_dans_a_faire(page):
     page.reload()
     page.locator("svg.anneau").wait_for()
     zone = page.get_by_role("region", name="À faire quand tu veux")
-    deplier = zone.get_by_role("button", name=re.compile(r"applis? à mettre à jour"))
+    deplier = zone.get_by_text(re.compile(r"applis? à mettre à jour")).first         # 0.26 : un Repliable (summary), plus un bouton
     deplier.click()
     liste = zone.get_by_role("list", name="Applis à mettre à jour")
     galerie = liste.get_by_role("listitem").filter(has_text="galerie-server")
@@ -939,16 +942,18 @@ def test_019_applis_a_mettre_a_jour_dans_a_faire(page):
 # ---------------------------------------------------------------- 0.19 : réglages unifiés, réveil du PC
 
 def test_0191_accueil_des_reglages_et_barre_des_themes(page):
-    """L'accueil montre les cinq thèmes (état, chiffre, pastille avec un texte) ; chaque thème a le fil, la barre des
+    """L'accueil montre les six thèmes (état, chiffre, pastille avec un texte) ; chaque thème a le fil, la barre des
     thèmes (le thème ouvert marqué) et « Revenir à l'anneau » ; les anciennes adresses mènent au bon thème."""
     base = page.url.split("#")[0]
     page.goto(base + "#/reglages")
     themes = page.get_by_label("Thèmes des réglages")
-    assert themes.get_by_role("link").count() == 5
+    assert themes.get_by_role("link").count() == 6
     noms = [l.locator(".nom").inner_text() for l in themes.get_by_role("link").all()]
-    assert noms == ["Services", "Stack et variables", "Sauvegardes", "Connexions", "Maison"]
-    connexions = themes.get_by_role("link", name=re.compile("^Connexions"))
-    connexions.filter(has_text="reliées").wait_for()
+    assert noms == ["Services", "Stack et variables", "Sauvegardes", "Liaisons", "Maison", "Journal"]
+    liaisons = themes.get_by_role("link", name=re.compile("^Liaisons"))
+    liaisons.filter(has_text="reliées").wait_for()
+    assert page.get_by_role("link", name="Revenir à l'Anneau").is_visible()          # 0.26 : « Anneau » avec sa majuscule
+    assert page.get_by_text("Connexions").count() == 0
     assert not _deborde(page)
     if os.environ.get("CAPTURES"):
         page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-reglages-{page.ecran}.png", full_page=True)
@@ -959,9 +964,13 @@ def test_0191_accueil_des_reglages_et_barre_des_themes(page):
         assert page.url.endswith(fin), page.url
     page.goto(base + "#/reglages/connexions")
     barre = page.get_by_role("navigation", name="Thèmes")
-    assert barre.get_by_role("link", name="Connexions", exact=True).get_attribute("aria-current") == "page"
+    assert barre.get_by_role("link", name="Liaisons", exact=True).get_attribute("aria-current") == "page"
+    # 0.26 : la barre ne déborde pas (le contrôle de deborde ne voit pas un défilement interne : on regarde chaque lien)
+    largeur = page.evaluate("window.innerWidth")
+    assert all(b["x"] >= 0 and b["x"] + b["width"] <= largeur + 1 for b in (l.bounding_box() for l in barre.get_by_role("link").all()))
+    assert not _deborde(page)
     assert barre.get_by_role("link", name="Services", exact=True).get_attribute("aria-current") is None
-    barre.get_by_role("link", name="Tous les réglages").click()
+    page.get_by_role("link", name="Tous les réglages").click()
     page.get_by_label("Thèmes des réglages").wait_for()
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
@@ -971,7 +980,7 @@ def test_0192_lien_a_traiter_vers_la_section_des_exports(page):
     """« À traiter » › export des variables : arrive sur Réglages › Stack et variables, section des exports."""
     page.goto(page.url.split("#")[0] + "#/reglages/stack/exports")
     page.get_by_role("heading", level=1, name="Stack et variables").wait_for()
-    section = page.get_by_role("region", name="Exports chiffrés")
+    section = page.locator("#section-exports")
     section.wait_for()
     page.wait_for_function("document.activeElement && document.activeElement.id === 'section-exports'")
     page.goto(page.url.split("#")[0] + "#/")
@@ -1023,8 +1032,8 @@ def test_0194_coller_le_homelab_et_le_homelab_avec_ses_valeurs(page):
     assert zone.input_value() == ""
     envois = []
     page.on("request", lambda r: envois.append(r.post_data or "") if r.method in ("POST", "PUT") else None)
-    page.get_by_label("Export de Portainer à chiffrer").fill("TZ=Europe/Paris\nMAISON_PASSWORD=secret-colle-987654\n")
-    page.get_by_role("button", name="Comparer avec la stack sans ranger").click()
+    page.get_by_label("Environnement de Portainer").fill("TZ=Europe/Paris\nMAISON_PASSWORD=secret-colle-987654\n")
+    page.get_by_role("button", name="Comparer avec la stack").click()
     variables = page.get_by_role("group", name="Variables à coller dans Portainer")
     assert "MAISON_PASSWORD=secret-colle-987654" in variables.get_by_label("Texte à recoller dans Portainer").input_value()
     bloc = page.get_by_role("group", name="Homelab avec ses valeurs")
@@ -1098,11 +1107,11 @@ def test_023_a_traiter_des_applis(page):
 
 
 def test_024_listes_repliables(page):
-    """0.24 : une liste de plus de 5 éléments (Réglages › Connexions › Services joints) est repliée au départ, avec son
+    """0.24 : une liste de plus de 5 éléments (Réglages › Liaisons › Services joints) est repliée au départ, avec son
     nombre ; un clic sur l'en-tête l'ouvre, un second la referme ; rien n'est gardé après un rechargement."""
-    page.goto(page.url.split("#")[0] + "#/reglages/connexions")
-    page.get_by_role("heading", level=1, name="Connexions").wait_for()
-    zone = page.get_by_role("region", name="Connexion", exact=True)
+    page.goto(page.url.split("#")[0] + "#/reglages/liaisons")
+    page.get_by_role("heading", level=1, name="Liaisons").wait_for()
+    zone = page.get_by_role("region", name="Liaisons", exact=True)
     d = zone.locator("details[data-repliable]").filter(has=page.locator("summary", has_text="Services joints")).first
     d.wait_for()
     assert int(d.locator("summary [aria-label$='éléments']").text_content()) > 5
@@ -1113,9 +1122,93 @@ def test_024_listes_repliables(page):
     assert d.get_attribute("open") is None
     d.locator("summary").click()
     page.reload()                                                                    # aucune mémoire de l'état
-    d = page.get_by_role("region", name="Connexion", exact=True).locator("details[data-repliable]").first
+    d = page.get_by_role("region", name="Liaisons", exact=True).locator("details[data-repliable]").first
     d.wait_for()
     assert d.get_attribute("open") is None
     assert not _deborde(page)
     page.get_by_role("link", name="Revenir à l'anneau").click()
     page.locator("svg.anneau").wait_for()
+
+
+# ---------------------------------------------------------------- 0.26 : lot écrans
+
+def test_026_verifier_les_mises_a_jour_depuis_l_accueil(page):
+    """0.26 : « Vérifier les mises à jour » est toujours visible sur l'accueil ; un toucher lance la vérification des
+    registres tout de suite, dit le résultat, et le Journal en garde une ligne. Aucun débordement."""
+    page.goto(page.url.split("#")[0] + "#/")
+    page.locator("svg.anneau").wait_for()
+    bouton = page.get_by_role("button", name="Vérifier les mises à jour")
+    bouton.wait_for()
+    bouton.click()
+    page.get_by_role("status").filter(has_text=re.compile(r"(Tout est à jour|à mettre à jour)\.")).first.wait_for(timeout=20000)
+    assert not _deborde(page)
+    page.goto(page.url.split("#")[0] + "#/reglages/journal")
+    page.get_by_role("heading", level=1, name="Journal").wait_for()
+    journal = page.get_by_role("region", name="Journal")
+    if journal.locator("details[data-repliable]").count():                       # plus de 5 lignes : le bloc est replié au départ
+        ouvrir_repliable(journal, "Dernières lignes")
+    journal.get_by_text(re.compile(r"Vérification des mises à jour")).first.wait_for(timeout=10000)
+    assert not _deborde(page)
+    page.get_by_role("link", name="Revenir à l'Anneau").click()
+    page.locator("svg.anneau").wait_for()
+
+
+def test_026_reglages_sans_surtitre_barre_sans_debordement_et_dates_communes(page):
+    """0.26 : plus de surtitre ; la barre des thèmes tient dans l'écran ; aucune date « il y a 24 j » ni « 20/11 » ;
+    la version ouvre le changelog ; « Revenir à l'Anneau »."""
+    base = page.url.split("#")[0]
+    for theme in ("services", "stack", "sauvegardes", "liaisons", "maison", "journal"):
+        page.goto(f"{base}#/reglages/{theme}")
+        page.get_by_role("navigation", name="Thèmes").wait_for()
+        assert page.locator("main .etiquette").count() == 0, theme                       # plus de surtitre
+        assert not _deborde(page), theme
+        texte = page.locator("main").inner_text()
+        assert not re.search(r"il y a \d+ (j|jours)\b", texte), theme
+        assert not re.search(r"\b\d\d/\d\d\b(?!/)", re.sub(r"\d\d\d\d-\d\d-\d\d|\d\d:\d\d", "", texte).replace("http://", "")), (theme, texte[:300])
+    page.get_by_role("button", name=re.compile("^Nouveautés de la version")).click()
+    page.get_by_role("dialog").wait_for()
+    page.get_by_role("dialog").get_by_text("0.26.0").first.wait_for()               # attendre la lecture, pas deviner
+    page.keyboard.press("Escape")
+
+
+def test_026_sauvegardes_sans_doublon_et_restaurer_a_part(page):
+    """0.26 : le titre et le nombre des sauvegardes ne se répètent pas ; « Restaurer » est un bloc à part, avec des noms
+    lisibles (jamais la clé technique)."""
+    page.goto(page.url.split("#")[0] + "#/reglages/sauvegardes")
+    page.get_by_role("heading", level=1, name="Sauvegardes").wait_for()
+    gardees = page.get_by_role("region", name="Sauvegardes gardées")
+    assert gardees.get_by_role("heading", level=2).inner_text().strip() == "Sauvegardes gardées"   # sans chiffre
+    assert gardees.get_by_role("button", name="Relire la liste").count() == 0
+    rest = page.get_by_role("region", name="Restaurer", exact=True)
+    rest.wait_for()
+    assert "heure_sauvegarde" not in rest.inner_text()
+    haut_gardees, haut_rest = gardees.bounding_box(), rest.bounding_box()
+    assert haut_rest["y"] - (haut_gardees["y"] + haut_gardees["height"]) >= 24                  # nettement séparé
+    assert not _deborde(page)
+
+
+def test_026_variables_en_liste_repliable_un_nom_par_ligne(page):
+    """0.26 : l'ordre est le homelab, les environnements avec les variables de la stack, puis le chiffrement ; la liste
+    des variables est un bloc repliable, un nom par ligne ; « (laissées de côté dans la copie) » n'existe plus."""
+    page.goto(page.url.split("#")[0] + "#/reglages/stack")
+    page.get_by_role("heading", level=1, name="Stack et variables").wait_for()
+    titres = [h.inner_text().strip() for h in page.locator("main section h2").all()]
+    assert titres == ["Le homelab", "Environnements et variables de la stack", "Chiffrement"], titres
+    enregistrer = page.get_by_role("button", name="Enregistrer le homelab")
+    assert enregistrer.get_attribute("aria-disabled") == "true"                               # pourtour seul tant que rien n'est collé
+    fond = enregistrer.evaluate("e => getComputedStyle(e).backgroundColor")
+    assert fond in ("rgba(0, 0, 0, 0)", "transparent"), fond
+    assert "laissées de côté" not in page.locator("main").inner_text()
+    assert not _deborde(page)
+
+
+def test_026_un_bouton_en_attente_dit_pourquoi_au_clic(page):
+    """0.26 (correction) : un clic sur un bouton en attente n'est plus avalé en silence : la phrase `pourquoi` s'affiche
+    (role=status), et disparaît dès que le bouton est prêt."""
+    page.goto(page.url.split("#")[0] + "#/reglages/stack")
+    page.get_by_role("heading", level=1, name="Stack et variables").wait_for()
+    enregistrer = page.get_by_role("button", name="Enregistrer le homelab")
+    assert enregistrer.get_attribute("aria-disabled") == "true"
+    assert page.get_by_role("status").filter(has_text="Colle d'abord le homelab").count() == 0
+    enregistrer.click(force=True)
+    page.get_by_role("status").filter(has_text="Colle d'abord le homelab").wait_for()

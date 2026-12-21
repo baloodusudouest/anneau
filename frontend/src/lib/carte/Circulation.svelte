@@ -3,18 +3,19 @@
   // `ouvrir(id)` : clic sur un service voisin.
   import { circulation } from './modele.js'
   import Repliable from '$lib/components/Repliable.svelte'
+  import { Button } from '$lib/components/ui/button/index.js'
   let { carte, parId, id, ouvrir } = $props()
   const c = $derived(circulation(carte, id))
   const vide = $derived(!c.nourrit.length && !c.ecrit.length && !c.echange.length && !c.autres.length)
 </script>
 
-{#snippet nomDe(a)}<button class="lien" onclick={() => ouvrir(a)}>{parId[a]?.nom ?? a}</button>{/snippet}
+{#snippet nomDe(a)}<Button variant="link" class="h-auto justify-start px-0 text-left font-semibold" onclick={() => ouvrir(a)}>{parId[a]?.nom ?? a}</Button>{/snippet}
 {#snippet suite(f)}
   {#if f.moyen}<span class="moyen">{f.moyen}</span>{/if}
   {#if f.etat === 'pause'}<span class="pastille">en pause</span>{/if}{#if f.incertain}<span class="pastille">à vérifier</span>{/if}
 {/snippet}
 
-{#if vide}<p class="text-sm text-muted-foreground">Aucun flux connu.</p>{/if}
+{#if vide}<p class="text-secondaire text-muted-foreground">Aucun flux connu.</p>{/if}
 {#if c.nourrit.length}
   <Repliable class="mt-3" titre="↘ Ce qui le nourrit" nombre={c.nourrit.length}>
     <ul class="circ">{#each c.nourrit as e}<li>{@render nomDe(e.avec)} <span class="infos">{e.infos.join(' · ')}</span>{@render suite(e.f)}</li>{/each}</ul>
@@ -47,6 +48,5 @@
   .circ li { display: grid; gap: 0.1rem; padding-left: 0.7rem; border-left: 2px solid var(--border); }
   .infos { color: #d8d0c4; overflow-wrap: anywhere; }
   .moyen { font-size: 0.78rem; overflow-wrap: anywhere; color: var(--muted-foreground); }
-  .lien { border: 0; background: none; padding: 0; color: var(--app); cursor: pointer; text-align: left; font: inherit; font-weight: 600; justify-self: start; min-height: 1.75rem; }
   .pastille { justify-self: start; font-size: 0.72rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 0.5rem; color: var(--muted-foreground); }
 </style>

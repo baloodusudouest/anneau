@@ -54,6 +54,8 @@ from typing import Awaitable, Callable
 
 import httpx
 
+from .ecritures import date_courte, date_heure
+
 log = logging.getLogger("anneau.conteneurs")
 
 # Conteneurs qu'on ne touche jamais, même marqués (motifs insensibles à la casse)
@@ -141,7 +143,7 @@ def jour_mois(iso: str | None) -> str:
     if not iso:
         return ""
     try:
-        return datetime.fromisoformat(iso).astimezone().strftime("%d/%m")
+        return date_courte(iso)
     except ValueError:
         return ""
 
@@ -361,7 +363,7 @@ class Watchtower:
             if r.status_code == 429:
                 return False, "Watchtower refuse : trop de demandes (429)."
         if self.dernier_refus:
-            quand = datetime.fromisoformat(self.dernier_refus).strftime("%d/%m à %H:%M")
+            quand = date_heure(self.dernier_refus)
             return False, f"Watchtower répond, mais {PHRASE_JETON} à la dernière mise à jour (le {quand})."
         # 160 caractères au plus (fiche « Connexion ») : le jeton sera vérifié à la première mise à jour
         return True, ("Watchtower répond ; adresse et jeton présents. Jeton vérifié à la première mise à jour, ou ici "
@@ -460,6 +462,7 @@ class Conteneurs:
         self.version: str | None = None          # version de Portainer (GET /api/status)
         self._taches: set[asyncio.Task] = set()
         self.reveil: asyncio.Event | None = None  # posé par main : réveille la ronde après un ordre
+        self.vers_journal = None                  # 0.26.0 : posé par main : f(ligne, texte_json) écrit la ligne au Journal commun
         m = self._lire_memoire()
         self.ordres: dict[str, dict] = m.get("ordres", {})
         for o in self.ordres.values():               # après un redémarrage, toute relecture est postérieure
@@ -503,10 +506,11 @@ class Conteneurs:
         """Une ligne au journal des écritures (JSON lignes). Jamais de secret : quoi, tuile, résultat, et le conteneur."""
         ligne = {"quand": maintenant(), "quoi": quoi, "tuile": tuile, "resultat": resultat}
         ligne.update({k: v for k, v in plus.items() if isinstance(v, (str, int, float, bool)) or v is None})
+        texte = json.dumps(ligne, ensure_ascii=False)
         try:
             chemin = self.data / JOURNAL
             with chemin.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+                f.write(texte + "\n")
             if chemin.stat().st_size > JOURNAL_MAX * 300:
                 lignes = chemin.read_text(encoding="utf-8").splitlines()
                 if len(lignes) > JOURNAL_MAX:
@@ -514,6 +518,11 @@ class Conteneurs:
         except OSError as exc:
             log.warning("Journal des écritures non écrit : %s", exc)
         log.info("Écriture : %s %s → %s", quoi, tuile, resultat)
+        if self.vers_journal is not None:             # 0.26.0 : la même ligne au Journal commun (jamais une raison d'échouer)
+            try:
+                self.vers_journal(ligne, texte)
+            except Exception as exc:                  # noqa: BLE001
+                log.warning("Ordre noté dans le fichier, pas au Journal commun (%s)", type(exc).__name__)
 
     def journal(self, n: int = 50) -> list[dict]:
         try:

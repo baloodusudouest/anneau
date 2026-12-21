@@ -103,7 +103,8 @@ def test_ecrire_un_secret_en_http_est_refuse(client):
     assert client.get("/api/cle-publique").json() == {"cle_publique": ""}
 
 
-@pytest.mark.parametrize("entetes", [HTTPS, {"Origin": "https://nas.exemple.ts.net:9094"}])
+# 0.26.0 : l'en-tête Origin d'une page https est accepté quand il est celui de la requête (Host) ; un Origin d'un autre site, non
+@pytest.mark.parametrize("entetes", [HTTPS, {"Origin": "https://nas.exemple.ts.net:9094", "Host": "nas.exemple.ts.net:9094"}])
 def test_ecrire_un_secret_en_https_passe(client, entetes):
     assert client.put("/api/cle-publique", json={"cle_publique": CLE_AGE}, headers=entetes).status_code == 200
     r = client.post("/api/variables-chiffrees", content=ARMURE.encode(), headers={"Content-Type": "text/plain", **entetes})
@@ -174,12 +175,20 @@ ROUTES = {
     ("GET", "/api/variables-chiffrees/{nom}"): "lecture",
     ("GET", "/api/stack"): "lecture", ("POST", "/api/stack"): "chez-soi", ("GET", "/api/stack/fichier"): "lecture",
     ("GET", "/api/services/fichier"): "lecture", ("GET", "/api/carte"): "lecture", ("POST", "/api/carte/relire"): "chez-soi",
+    ("GET", "/api/changelog"): "lecture",
+    # 0.26.0 : le Journal commun (module du socle) : l'annulation d'un réglage reste permise en lecture seule (charte § 8)
+    ("GET", "/api/journal"): "lecture", ("POST", "/api/journal/{id}/annuler"): "chez-soi",
+    ("POST", "/api/journal/geste/{geste}/annuler"): "chez-soi",
     ("GET", "/{chemin:path}"): "public",
 }
 
 
 def _routes():
-    return {(m, r.path) for r in main.app.routes if isinstance(r, APIRoute) for m in r.methods if m != "HEAD"}
+    # 0.26.0 : le Journal du socle arrive par un routeur inclus (FastAPI le garde en bloc : on regarde dedans)
+    toutes = []
+    for r in main.app.routes:
+        toutes.extend(r.original_router.routes if hasattr(r, "original_router") else [r])
+    return {(m, r.path) for r in toutes if isinstance(r, APIRoute) for m in r.methods if m != "HEAD"}
 
 
 def test_chaque_route_est_classee():

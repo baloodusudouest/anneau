@@ -126,10 +126,13 @@
         </Button>
       {/if}
       {#if geste && ongeste}
-        <Button aria-busy={enCours === geste.id} disabled={!!enCours || lectureSeule} onclick={() => ongeste(service, geste)}>
-          {enCours === geste.id ? geste.nom + '…' : geste.nom}
-        </Button>
-        {#if lectureSeule}<span class="text-secondaire text-muted-foreground">Lecture seule : rien n'est écrit.</span>{/if}
+        {#if lectureSeule}
+          <span class="text-secondaire text-muted-foreground">Lecture seule : ce geste est coupé.</span>
+        {:else}
+          <Button aria-busy={enCours === geste.id} disabled={!!enCours} onclick={() => ongeste(service, geste)}>
+            {enCours === geste.id ? geste.nom + '…' : geste.nom}
+          </Button>
+        {/if}
       {/if}
     </div>
   {/if}
@@ -173,4 +176,4 @@
     {#if guide.note}<p class="mt-3 text-petit text-muted-foreground">{guide.note}</p>{/if}
   {/if}
 </article>
-<!-- empreinte: 5b9c72a2879aeb19 -->
+<!-- empreinte: b39031f9ff1f06f9 -->

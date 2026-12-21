@@ -74,7 +74,7 @@ from pathlib import Path
 
 CONTRAT = 3                   # contrat des fiches « Connexion » (lu par l'Anneau : ne pas changer pour le contrat 4)
 CONTRAT_A_TRAITER = 1         # 0.12.0 : forme de /api/maison/a-traiter (contrat 4)
-VERSION_SOCLE = "0.17.1"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.6"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
 VRAI = {"oui", "1", "true", "yes", "vrai"}
 FAUX = {"non", "0", "false", "no", "faux"}
 
@@ -937,6 +937,9 @@ async def planifier_copie(appli: str, chemins, dossier, heure_paris: str | None 
     heure = heure_paris or HEURES_COPIE[appli]
     dossier = Path(dossier)
     chemins = [Path(c) for c in chemins]
+    # 0.17.2 (Ultron sur Registre) : le Journal commun (journal.db, à côté de la base de l'appli) est copié lui aussi,
+    # sans que chaque appli ait à l'ajouter ; une appli sans Journal n'a pas ce fichier, il est sauté.
+    jdb = chemins[0].parent / "journal.db" if chemins else None
     TACHES.declarer(TACHE_COPIE, 86400)
     _charger_copie(dossier, [c.name for c in chemins])
     TACHES.amorcer(TACHE_COPIE, _reussite_de(copie_base_etat()))     # 0.17.0 : « ok » si la copie écrite sur disque est récente
@@ -948,7 +951,8 @@ async def planifier_copie(appli: str, chemins, dossier, heure_paris: str | None 
             await dormir(min(reste, 3600))
         try:
             async with TACHES.tour_async(TACHE_COPIE):
-                await asyncio.to_thread(copier_bases, chemins, dossier, ouvrir)
+                liste = chemins + ([jdb] if jdb is not None and jdb not in chemins and jdb.is_file() else [])
+                await asyncio.to_thread(copier_bases, liste, dossier, ouvrir)
         except Exception as exc:       # noqa: BLE001 — la boucle de nuit ne meurt pas d'une copie ratée
             journal.warning("%s : copie des bases ratée (%s)", appli, message_erreur(exc))
         fait += 1
@@ -1478,4 +1482,4 @@ def empreinte_interface(chemin: str | Path) -> tuple[str, str]:
         return "", hashlib.sha256(texte.rstrip("\n").encode("utf-8")).hexdigest()[:16]
     corps, fin = texte.rsplit(MARQUE_INTERFACE, 1)
     return fin.replace("-->", "").strip(), hashlib.sha256(corps.rstrip("\n").encode("utf-8")).hexdigest()[:16]
-# empreinte: 44b2612d4432a98a
+# empreinte: 36b24428431ea7d3

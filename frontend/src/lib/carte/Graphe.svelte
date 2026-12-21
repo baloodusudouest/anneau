@@ -7,6 +7,7 @@
   import { SvelteFlow, Background, Controls, MarkerType, Panel, useSvelteFlow } from '@xyflow/svelte'
   import '@xyflow/svelte/dist/style.css'
   import dagre from '@dagrejs/dagre'
+  import { Button } from '$lib/components/ui/button/index.js'
   import Noeud from './Noeud.svelte'
   import Quartier from './Quartier.svelte'
   import Circulation from './Circulation.svelte'
@@ -144,9 +145,9 @@
         </form>
         <div class="ligne" role="group" aria-label="Familles">
           {#each Object.entries(carte.familles || {}) as [cle, f]}
-            <button class="choix" aria-pressed={familles[cle] !== false} onclick={() => (familles = { ...familles, [cle]: familles[cle] === false })}>
+            <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={familles[cle] !== false} onclick={() => (familles = { ...familles, [cle]: familles[cle] === false })}>
               <span class="puce" style="background:{cle === 'maison' ? 'var(--app)' : cle === 'stockage' ? '#8a8278' : '#7f93ab'}"></span>{f.nom}
-            </button>
+            </Button>
           {/each}
         </div>
         <div class="ligne">
@@ -155,10 +156,10 @@
             <option value="">Toutes les machines</option>
             {#each carte.machines as m}<option value={m.id}>{m.nom}</option>{/each}
           </select>
-          <button class="choix" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>En panne</button>
-          <button class="choix" aria-pressed={libelles} onclick={() => (libelles = !libelles)}>Libellés</button>
-          <button class="choix" aria-pressed={fond} onclick={() => (fond = !fond)} title="Connexion commune, accès, mises à jour d'image">Fils de fond</button>
-          {#if autour}<button class="choix" aria-pressed="true" onclick={toutVoir}>Autour de {idx.parId[autour]?.nom} ✕</button>{/if}
+          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>En panne</Button>
+          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={libelles} onclick={() => (libelles = !libelles)}>Libellés</Button>
+          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={fond} onclick={() => (fond = !fond)} title="Connexion commune, accès, mises à jour d'image">Fils de fond</Button>
+          {#if autour}<Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed="true" onclick={toutVoir}>Autour de {idx.parId[autour]?.nom} ✕</Button>{/if}
         </div>
       </div>
     </Panel>
@@ -182,15 +183,15 @@
       <div class="tete">
         <span class="puce" style="background:{couleur(s)}"></span>
         <h2>{s.nom}</h2>
-        <button class="fermer" aria-label="Fermer" onclick={() => (choisi = null)}>✕</button>
+        <Button variant="ghost" size="icon" class="text-muted-foreground" aria-label="Fermer" onclick={() => (choisi = null)}>✕</Button>
       </div>
-      <p class="text-sm text-muted-foreground">{carte.familles?.[s.famille]?.nom ?? s.famille} · {idx.machines[s.machine]?.nom ?? s.machine}{s.port ? ' · port ' + s.port : ''}
+      <p class="text-secondaire text-muted-foreground">{carte.familles?.[s.famille]?.nom ?? s.famille} · {idx.machines[s.machine]?.nom ?? s.machine}{s.port ? ' · port ' + s.port : ''}
         · tuile {s.tuile ? VOYANTS[s.voyant]?.nom ?? s.voyant : 'absente'}{s.etat === 'pause' ? ' · en pause' : ''}{s.incertain ? ' · à vérifier' : ''}</p>
       <div class="gestes">
-        <button class="bouton" onclick={() => centrer(s.id)}>Autour de lui</button>
-        {#if lienNote(coffre, s.note)}<a class="bouton" href={lienNote(coffre, s.note)}>Sa note dans le coffre</a>{/if}
+        <Button variant="outline" onclick={() => centrer(s.id)}>Autour de lui</Button>
+        {#if lienNote(coffre, s.note)}<Button variant="outline" href={lienNote(coffre, s.note)}>Sa note dans le coffre</Button>{/if}
       </div>
-      <p class="text-sm">{s.role}</p>
+      <p class="text-secondaire">{s.role}</p>
       <Circulation {carte} parId={idx.parId} id={s.id} ouvrir={(id) => (choisi = id)} />
     </aside>
   {/if}
@@ -206,9 +207,6 @@
   .cherche { max-width: 20rem; }
   .champ { width: 100%; min-height: 2.5rem; border-radius: 0.7rem; border: 1px solid var(--border); background: rgb(21 19 17 / 0.92); color: var(--foreground); padding: 0 0.75rem; font-size: 0.9rem; }
   .ligne { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .choix { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.75rem; border-radius: 999px; border: 1px solid var(--border);
-    background: rgb(21 19 17 / 0.92); color: var(--muted-foreground); white-space: nowrap; cursor: pointer; font-size: 0.85rem; }
-  .choix[aria-pressed='true'] { background: var(--secondary); color: var(--foreground); border-color: var(--muted-foreground); }
   .machine { width: auto; flex: none; }
   .puce { width: 0.6rem; height: 0.6rem; border-radius: 999px; flex: none; display: inline-block; }
   .rond { width: 0.7rem; height: 0.7rem; border-radius: 999px; display: inline-block; flex: none; margin: 0 12px 0 11px; }
@@ -221,10 +219,7 @@
     background: var(--card); border-left: 1px solid var(--border); padding: 1.25rem; }
   .tete { display: flex; align-items: center; gap: 0.6rem; }
   .tete h2 { margin: 0; font-size: 1.25rem; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .fermer { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; background: transparent; cursor: pointer; color: var(--muted-foreground); font-size: 1.1rem; }
   .gestes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0 0.6rem; }
-  .bouton { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.9rem; border-radius: 0.65rem; border: 1px solid var(--border);
-    background: transparent; color: var(--foreground); cursor: pointer; text-decoration: none; font-size: 0.88rem; }
   .zone :global(.svelte-flow__controls button) { background: var(--card); color: var(--foreground); border-color: var(--border); width: 2.2rem; height: 2.2rem; }
   .zone :global(.svelte-flow__controls button svg) { fill: currentColor; }
 </style>

@@ -4,6 +4,7 @@
   // Rien à dire : pas de fenêtre. « Vu » enregistre l'heure côté serveur (une pour l'Anneau, pas par navigateur).
   import { onMount, tick } from 'svelte'
   import { api } from '$lib/api.js'
+  import { ilYAOuDate } from '$lib/dates.ts'
   import { Button } from '$lib/components/ui/button/index.js'
   import Repliable from '$lib/components/Repliable.svelte'
 
@@ -23,16 +24,8 @@
     try { await api.post('/api/versions/vues', { jusqu_a: changements[0]?.le }); changements = [] } catch (x) { erreur = x.message }
   }
 
-  // « cette nuit, 05:04 », « aujourd'hui, 14:10 », « hier, 05:03 », « le 16/11, 05:02 »
-  function quand(iso) {
-    const d = new Date(iso), maintenant = new Date()
-    const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    const jour = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-    const ecart = Math.round((jour(maintenant) - jour(d)) / 86400000)
-    if (ecart === 0) return (d.getHours() < 7 ? 'cette nuit, ' : "aujourd'hui, ") + heure
-    if (ecart === 1) return (d.getHours() >= 22 && maintenant.getHours() < 12 ? 'cette nuit, ' : 'hier, ') + heure
-    return 'le ' + d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ', ' + heure
-  }
+  // 0.26 : une date commune (lib/dates.ts) : « 20 déc. 2026, 05:04 » ; l'état qui vieillit dit « il y a 5 min »
+  const quand = (iso) => ilYAOuDate(iso)
 </script>
 
 {#if changements.length}
@@ -46,8 +39,8 @@
           {/each}
         </ul>
       </Repliable>
-      {#if erreur}<p class="text-sm" role="alert">{erreur}</p>{/if}
-      <Button class="h-11 px-6 text-base" bind:ref={bouton} onclick={vu}>Vu</Button>
+      {#if erreur}<p class="text-secondaire" role="alert">{erreur}</p>{/if}
+      <Button class="h-11 px-6 text-courant" bind:ref={bouton} onclick={vu}>Vu</Button>
     </div>
   </div>
 {/if}
@@ -59,7 +52,7 @@
              overflow-y: auto; padding: 1.3rem 1.4rem; border: 1px solid color-mix(in srgb, var(--app) 45%, var(--border)); border-radius: 1.1rem;
              background: var(--card); box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5); }
   .plume { margin: 0; font-family: var(--plume); font-weight: 700; font-size: 2rem; line-height: 1.05; color: var(--app); }
-  ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: 0.95rem; overflow-wrap: anywhere; }
+  ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-courant); overflow-wrap: anywhere; }
   b { font-weight: 600; }
-  small { color: var(--muted-foreground); font-size: 0.82rem; }
+  small { color: var(--muted-foreground); font-size: var(--text-petit); }
 </style>

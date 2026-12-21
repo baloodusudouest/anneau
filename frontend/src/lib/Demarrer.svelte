@@ -32,17 +32,17 @@
 <div class="voile">
   <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-demarrer" aria-describedby="texte-demarrer">
     <h2 id="titre-demarrer" class="plume">Démarrer {s.nom} ?</h2>
-    <div id="texte-demarrer" class="grid gap-2 text-sm">
+    <div id="texte-demarrer" class="grid gap-2 text-secondaire">
       <p>{s.nom} est en veille. Démarrée, elle sort de la veille et tourne jusqu'à ce que tu la remettes en veille.</p>
       {#if s.conteneur?.compagnons?.length}<p class="text-muted-foreground">Ses compagnons ({s.conteneur.compagnons.join(', ')}) démarrent d'abord.</p>{/if}
       {#if s.conteneur?.lecture_seule}<p class="text-muted-foreground">Lecture seule : l'Anneau ne donne aucun ordre à Portainer.</p>{/if}
       {#if message}<p class="text-destructive" role="alert">{message}</p>{/if}
     </div>
     <div class="boutons">
-      <Button class="h-11 px-5 text-base" bind:ref={boutonOui} onclick={demarrer} disabled={attente || s.conteneur?.lecture_seule}>{attente ? 'Démarrage…' : 'Démarrer'}</Button>
-      <Button class="h-11 px-5 text-base" variant="outline" onclick={fermer} disabled={attente}>Annuler</Button>
+      <Button class="h-11 px-5 text-courant" bind:ref={boutonOui} onclick={demarrer} disabled={attente || s.conteneur?.lecture_seule}>{attente ? 'Démarrage…' : 'Démarrer'}</Button>
+      <Button class="h-11 px-5 text-courant" variant="outline" onclick={fermer} disabled={attente}>Annuler</Button>
     </div>
-    <button type="button" class="lien" onclick={() => { onfiche?.(); onferme?.() }}>Voir sa fiche</button>
+    <Button variant="link" onclick={() => { onfiche?.(); onferme?.() }}>Voir sa fiche</Button>
   </div>
 </div>
 
@@ -54,5 +54,4 @@
              background: var(--card); box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5); text-align: left; }
   .plume { margin: 0; font-family: var(--plume); font-weight: 700; font-size: 2rem; line-height: 1.05; color: var(--app); overflow-wrap: anywhere; }
   .boutons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .lien { background: none; border: 0; padding: 0; color: var(--muted-foreground); text-decoration: underline; font-size: 0.85rem; cursor: pointer; }
 </style>

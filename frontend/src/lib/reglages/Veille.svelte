@@ -41,16 +41,16 @@
 </script>
 
 <section class="mt-3 rounded-2xl border bg-card p-5" aria-label="Applis en veille" id="section-veille" tabindex="-1">
-  <h2 class="text-lg font-semibold">Applis en veille{#if nb}<span class="compte">{nb}</span>{/if}</h2>
-  <p class="mt-1 text-sm text-muted-foreground">
+  <h2 class="text-intertitre font-semibold">Applis en veille{#if nb}<span class="compte">{nb}</span>{/if}</h2>
+  <p class="mt-1 text-secondaire text-muted-foreground">
     Coche une appli que tu n'utilises pas : l'Anneau l'arrête (et ses compagnons), sa tuile reste grise, jamais rouge, et
     la sauvegarde de nuit la saute. Un clic sur sa tuile la redémarre. Watchtower la met encore à jour la nuit, sans la rallumer.
   </p>
-  {#if !v}<p class="mt-2 text-sm text-muted-foreground" role="status">{message || 'Lecture…'}</p>
+  {#if !v}<p class="mt-2 text-secondaire text-muted-foreground" role="status">{message || 'Lecture…'}</p>
   {:else if !v.tuiles.length}
-    <p class="mt-2 text-sm">Aucune tuile n'a de <code>conteneur:</code> dans le fichier des services.</p>
+    <p class="mt-2 text-secondaire">Aucune tuile n'a de <code>conteneur:</code> dans le fichier des services.</p>
   {:else}
-    {#if v.erreur}<p class="mt-2 text-sm text-muted-foreground">Portainer : {v.erreur}. Les applis cochées restent en veille (grises).</p>{/if}
+    {#if v.erreur}<p class="mt-2 text-secondaire text-muted-foreground">Portainer : {v.erreur}. Les applis cochées restent en veille (grises).</p>{/if}
     {#each familles as [famille, tuiles] (famille)}
       <fieldset class="famille">
         <legend>{famille}</legend>
@@ -68,7 +68,7 @@
       </fieldset>
     {/each}
   {/if}
-  {#if message}<p class="mt-3 text-sm text-destructive" role="alert">{message}</p>{/if}
+  {#if message}<p class="mt-3 text-secondaire text-destructive" role="alert">{message}</p>{/if}
 </section>
 
 <style>

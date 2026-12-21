@@ -129,3 +129,12 @@ Avis complet : `conseil-2.md`.
 ## Décision du 20/11/2026 — fiches « Connexion » des applis (0.16)
 
 La fiche « État » d'une appli maison montre les fiches « Connexion » de cette appli (contrat 3 du socle), au même format que dans l'appli, avec « Vérifier ». L'Anneau les lit à l'ouverture de la fiche seulement, avec sa clé de lecture `ANNEAU_CLE` (qui n'ouvre que ces fiches, et se change seule, sans toucher `MAISON_JETON`). Il ne porte aucun geste qui écrit : Synchroniser, Livrer et les autres restent dans l'appli, l'Anneau n'écrit toujours chez personne. Dossier et conseil : `fiches-connexion-*.md` (projet Claude).
+
+
+## Décision du 21/12/2026 — lot écrans (0.26.0)
+
+- **ECRAN_PRINCIPAL : `anneau`** (`frontend/src/lib/config.js`) : l'application s'ouvre sur l'anneau des familles (`#/`). L'Anneau n'a pas de rail : sa signature est l'anneau lui-même ; « À traiter » (icône au centre) et Réglages (roue) sont à portée de l'accueil.
+- Réglages : six thèmes (Services, Stack et variables, Sauvegardes, Liaisons, Maison, Journal) ; « Connexions » devient « Liaisons » ; plus de surtitre ; « Revenir à l'Anneau ».
+- Stack et variables : le homelab, puis les environnements avec les variables de la stack, puis le chiffrement (clé, export, exports rangés en lignes).
+- Accueil : « Vérifier les mises à jour » toujours visible (Portainer relié) ; « En panne » en rouge de la charte ; « Pris en compte » en bouton.
+- Journal commun (socle 0.17.6) ; dates communes ; boutons du socle ; aucun `confirm()` ni `{@html}`.

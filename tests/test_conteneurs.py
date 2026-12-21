@@ -306,7 +306,7 @@ def test_mise_a_jour_nouvelle_image_puis_deja_a_jour(client, faux, wt):
     assert attendre(lambda: "bac-a-sable" in faux.conteneurs and faux.conteneurs["bac-a-sable"]["Id"] != avant)
     tour(client)
     c = tuile(client, "Bac à sable")["conteneur"]
-    assert c["ordre"]["etat"] == "fini" and c["phrase"] == "image du 20/11 → 21/11", c
+    assert c["ordre"]["etat"] == "fini" and c["phrase"] == "image du 20 nov. 2026 → 21 nov. 2026", c
     assert ("POST", "/v1/update", "image=ghcr.io%2Fexemple%2Fbac-a-sable") in wt.appels   # image sans l'étiquette
     assert not [p for m, p in faux.appels if m == "POST"]                                # rien d'écrit chez Portainer
     avant = faux.conteneurs["bac-a-sable"]["Id"]
@@ -326,7 +326,7 @@ def test_allumer_et_mettre_a_jour_une_tuile_eteinte(client, faux, wt):
     assert ordre(client, "bac-a-sable", "allumer-et-mettre-a-jour").status_code == 202
     assert attendre(lambda: faux.conteneurs["bac-a-sable"]["Image"] != avant)
     tour(client)
-    assert tuile(client, "Bac à sable")["conteneur"]["phrase"] == "image du 20/11 → 21/11"
+    assert tuile(client, "Bac à sable")["conteneur"]["phrase"] == "image du 20 nov. 2026 → 21 nov. 2026"
     # démarré par Portainer d'abord (Watchtower ignore un conteneur arrêté), puis Watchtower
     assert any(p.endswith("/bac-a-sable/start") for m, p in faux.appels if m == "POST")
     assert [a for a in wt.appels if a[1] == "/v1/update"] == [("POST", "/v1/update", "image=ghcr.io%2Fexemple%2Fbac-a-sable")]
@@ -347,7 +347,7 @@ def test_suivi_lent_puis_delai_depasse(tmp_path, faux, wt):
         assert tuile(c, "Bac à sable")["conteneur"]["phrase"] == "mise à jour en cours…"
         assert attendre(lambda: main.ETAT["conteneurs"].ordres["bac-a-sable"].get("wt") == "fini", 5)
         tour(c)
-        assert tuile(c, "Bac à sable")["conteneur"]["phrase"] == "image du 20/11 → 21/11"
+        assert tuile(c, "Bac à sable")["conteneur"]["phrase"] == "image du 20 nov. 2026 → 21 nov. 2026"
         horloge.t += 301
         assert not main.ETAT["conteneurs"].presse()
         # un arrêt que Portainer accepte sans que rien ne bouge : au-delà de 10 min, « pas de réponse, voir Portainer »
@@ -377,7 +377,7 @@ def test_mise_a_jour_attend_le_verrou_de_watchtower(client, faux, wt):
     client.portal.call(wt.verrou.release)
     assert attendre(lambda: main.ETAT["conteneurs"].ordres["bac-a-sable"].get("wt") == "fini")
     tour(client)
-    assert tuile(client, "Bac à sable")["conteneur"]["phrase"] == "image du 20/11 → 21/11"
+    assert tuile(client, "Bac à sable")["conteneur"]["phrase"] == "image du 20 nov. 2026 → 21 nov. 2026"
 
 
 def test_sans_watchtower_pas_de_bouton_mettre_a_jour(tmp_path, faux):

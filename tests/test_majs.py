@@ -100,6 +100,7 @@ def lignes(c):
 
 
 def verifier(c):
+    main.ETAT["majs"].lu_t = 0                    # 0.26.0 : le bouton refuse une 2e vérification dans la minute (voir test_026)
     r = c.post("/api/majs/verifier", headers=ORIGINE)
     assert r.status_code == 200, r.text
     return r.json()

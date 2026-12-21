@@ -29,9 +29,25 @@ def test_adresses_et_redirections():
         ("reglages", "", "", "#/reglages"), ("anneau", "", "", "#/"), ("anneau", "", "", "")]
 
 
+def test_connexions_devient_liaisons_et_le_journal_a_son_theme():
+    """0.26 : « Connexions » s'appelle « Liaisons » ; l'ancienne adresse y mène ; le Journal est un sixième thème."""
+    a = js("""return ['#/reglages/connexions', '#/reglages/connexions/portainer', '#/reglages/liaisons', '#/reglages/journal'].map(t.lireAdresse)""")
+    assert [(x["theme"], x["adresse"]) for x in a][0] == ("liaisons", "#/reglages/liaisons")
+    assert a[1]["theme"] == "liaisons" and a[2]["theme"] == "liaisons" and a[3]["theme"] == "journal"
+    noms = js("return t.THEMES.map((x) => x.nom)")
+    assert noms == ["Services", "Stack et variables", "Sauvegardes", "Liaisons", "Maison", "Journal"]
+
+
+def test_journal_resume_et_dates_communes():
+    r = js("""return t.resumer({ journal: { total: 3, lignes: [{ phrase: 'Réglages changés' }] },
+                                 sauvegardes: { heure: '03:30', derniere: { le: '2026-11-26T03:30:00+01:00', automatique: true, applis: ['a'], ratees: {} } } })""")
+    assert r["journal"] == {"chiffre": 3, "unite": "lignes", "phrase": "Dernière : Réglages changés", "signal": None}
+    assert "il y a" not in r["sauvegardes"]["phrase"] and "nov. 2026" in r["sauvegardes"]["phrase"], r["sauvegardes"]["phrase"]
+
+
 def test_resume_sans_lecture_ne_devine_rien():
     r = js("return t.resumer({})")
-    assert set(r) == {"services", "stack", "sauvegardes", "connexions", "maison"}
+    assert set(r) == {"services", "stack", "sauvegardes", "liaisons", "maison", "journal"}
     assert all(v["chiffre"] == "—" and v["signal"] is None for v in r.values())
 
 
@@ -52,7 +68,7 @@ def test_resume_et_pastilles():
     assert r["services"]["chiffre"] == 3 and r["services"]["signal"] == {"niveau": "panne", "texte": "1 ligne écartée"}
     assert r["stack"]["chiffre"] == 3 and r["stack"]["signal"] == {"niveau": "action", "texte": "https requis pour chiffrer"}
     assert r["sauvegardes"]["chiffre"] == 2 and r["sauvegardes"]["signal"] == {"niveau": "traiter", "texte": "1 appli non lue"}
-    assert r["connexions"]["chiffre"] == "2/3" and r["connexions"]["signal"]["niveau"] == "panne"
+    assert r["liaisons"]["chiffre"] == "2/3" and r["liaisons"]["signal"]["niveau"] == "panne"
     assert r["maison"]["chiffre"] == "99,9" and r["maison"]["signal"] == {"niveau": "panne", "texte": "1 volume plein"}
 
 

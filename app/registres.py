@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import re
+import time
 from urllib.parse import urlparse
 
 import httpx
@@ -28,6 +29,7 @@ ACCEPTE = ", ".join([
 ])
 DELAI = 15.0
 GITHUB = "https://api.github.com"
+DUREE_VERSIONS_S = 3600            # 0.26.0 : une version publiée est gardée une heure (l'API GitHub sans jeton : 60 demandes par heure)
 DEPOT_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9._-]{1,100}$")
 # une étiquette « figée » : un numéro de version complet (v2.3.1, 1.19.0, 1.2.3-alpine). 0.18.1 : une étiquette
 # incomplète (« 3 », « 16-alpine », « 11.8-noble ») suit les versions (l'éditeur la déplace à chaque publication) :
@@ -95,6 +97,7 @@ class Registres:
         self._transport = transport
         self.delai = delai
         self._jetons: dict[tuple[str, str, str], str] = {}
+        self._versions: dict[str, tuple[float, str]] = {}
         # 0.18.2 : { "ghcr.io": (utilisateur, jeton) } — seulement pour les registres qui en ont besoin
         self._identifiants = {h.lower(): v for h, v in (identifiants or {}).items() if v and v[1]}
 
@@ -168,6 +171,9 @@ class Registres:
         """Étiquette de la dernière publication d'un dépôt GitHub (« immich-app/immich » → « v2.4.0 »), sans jeton."""
         if not DEPOT_GITHUB.match(depot or ""):
             raise ErreurRegistre(f"dépôt GitHub « {depot} » invalide")
+        gardee = self._versions.get(depot)               # 0.26.0 : l'API GitHub sans jeton limite à 60 demandes par heure
+        if gardee and time.time() - gardee[0] < DUREE_VERSIONS_S:
+            return gardee[1]
         try:
             async with httpx.AsyncClient(transport=self._transport, timeout=self.delai,
                                          headers={"User-Agent": "anneau", "Accept": "application/vnd.github+json"}) as c:
@@ -186,4 +192,5 @@ class Registres:
             raise ErreurRegistre("réponse de GitHub illisible") from exc
         if not v:
             raise ErreurRegistre(f"publication sans étiquette dans {depot}")
+        self._versions[depot] = (time.time(), v)
         return v

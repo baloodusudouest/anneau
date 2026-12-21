@@ -1,3 +1,5 @@
+import { dateCourte } from './dates.ts'
+
 // 0.10 (repris d'Atlas 1.10) : lecture des sauvegardes des réglages (contrat 1) et différences d'une sauvegarde à l'autre.
 
 export function normaliserRatees(r) {
@@ -39,10 +41,10 @@ export function differences(actuelle, precedente) {
   return { nouvelle: false, version, lignes }
 }
 
-// « 2026-11-16 » ou « 2026-11-16-143000-manuelle » → libellé lisible.
+// « 2026-11-16 » ou « 2026-11-16-143000-manuelle » → « 16 nov. 2026 » ou « 16 nov. 2026, 14:30 (à la demande) » (lib/dates.ts).
 export function libelle(id) {
   const m = String(id).match(/^(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})(\d{2})\d{2}(?:-\d+)?-manuelle)?$/)
   if (!m) return id
-  const jour = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00`).toLocaleDateString('fr-FR', { dateStyle: 'long' })
-  return m[4] ? `${jour}, ${m[4]} h ${m[5]} (à la demande)` : jour
+  const jour = dateCourte(`${m[1]}-${m[2]}-${m[3]}`)
+  return m[4] ? `${jour}, ${m[4]}:${m[5]} (à la demande)` : jour
 }
