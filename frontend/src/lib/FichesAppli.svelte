@@ -5,6 +5,7 @@
   // Même règle que dans les applis : de 1 à 3 services, fiches dépliées ; à partir de 4, tuiles puis la fiche.
   import { onMount, tick } from 'svelte'
   import { api } from '$lib/api.js'
+  import { mot, voyant } from '$lib/etats.js'
   import FicheService from '$lib/services/FicheService.svelte'
   import Repliable from '$lib/components/Repliable.svelte'
 
@@ -20,9 +21,6 @@
   const services = $derived(r?.services ?? [])
   const enTuiles = $derived(services.length > 3)
   const choisi = $derived(services.find((s) => s.id === ouvert) ?? null)
-  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié', importe: 'Importé', vide: 'Rien d’importé' }
-  const voyant = (etat) =>
-    etat === 'repond' || etat === 'importe' ? 'bg-primary' : etat === 'ne_repond_pas' ? 'bg-destructive' : etat === 'relie' ? 'bg-muted-foreground' : 'border-2 border-muted-foreground'
 
   async function lire() {
     try { r = await api.get(`/api/applis/${encodeURIComponent(cle)}/services`); erreur = '' } catch (x) { erreur = x.message }
@@ -35,7 +33,7 @@
     try {
       const f = await api.post(`/api/applis/${encodeURIComponent(cle)}/services/${encodeURIComponent(s.id)}/verifier`)
       r = { ...r, services: r.services.map((x) => (x.id === f.id ? f : x)) }
-      annonces = { ...annonces, [s.id]: `${f.nom} : ${(MOTS[f.etat] ?? f.etat).toLowerCase()}.` }
+      annonces = { ...annonces, [s.id]: `${f.nom} : ${mot(f.etat).toLowerCase()}.` }
     } catch (x) {
       messages = { ...messages, [s.id]: x.message }
     }
@@ -89,7 +87,7 @@
               <span aria-hidden="true" class="size-2.5 shrink-0 rounded-full {voyant(s.etat)}"></span>
               <span class="font-medium leading-tight">{s.nom}</span>
             </span>
-            <span class="text-secondaire {s.etat === 'ne_repond_pas' ? 'text-destructive' : 'text-muted-foreground'}">{MOTS[s.etat] ?? s.etat}</span>
+            <span class="text-secondaire {s.etat === 'ne_repond_pas' ? 'text-destructive' : 'text-muted-foreground'}">{mot(s.etat)}</span>
           </button>
         </li>
       {/each}

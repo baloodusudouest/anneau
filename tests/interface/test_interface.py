@@ -1040,7 +1040,7 @@ def test_0194_coller_le_homelab_et_le_homelab_avec_ses_valeurs(page):
     assert "secret-colle" not in bloc.inner_text()                                     # replié
     bloc.get_by_role("button", name="Déplier").click()
     assert "secret-colle" not in bloc.inner_text() and "Valeurs masquées" in bloc.inner_text()
-    bloc.get_by_role("button", name="Afficher").click()
+    bloc.get_by_role("button", name="Valeurs en clair").click()
     texte = bloc.get_by_label("Homelab avec ses valeurs").input_value()
     assert "- MAISON_PASSWORD=secret-colle-987654" in texte and "- TZ=Europe/Paris" in texte
     assert "- VEILLE=03:00" in texte                                                   # défaut appliqué
@@ -1145,6 +1145,7 @@ def test_026_verifier_les_mises_a_jour_depuis_l_accueil(page):
     page.goto(page.url.split("#")[0] + "#/reglages/journal")
     page.get_by_role("heading", level=1, name="Journal").wait_for()
     journal = page.get_by_role("region", name="Journal")
+    journal.get_by_text(re.compile(r"Vérification des mises à jour")).first.wait_for(state="attached", timeout=10000)   # lignes lues
     if journal.locator("details[data-repliable]").count():                       # plus de 5 lignes : le bloc est replié au départ
         ouvrir_repliable(journal, "Dernières lignes")
     journal.get_by_text(re.compile(r"Vérification des mises à jour")).first.wait_for(timeout=10000)
@@ -1327,3 +1328,40 @@ def test_027_immich_une_seule_ligne_et_un_seul_bouton(page):
                 ligne.get_by_role("button", name="Annuler").click()
     finally:
         page.set_viewport_size(avant)
+
+
+# ---------------------------------------------------------------- 0.28.0 : fiche « En attente » (socle 0.18.0)
+def test_028_fiche_en_attente_grise(page):
+    """Une appli qui attend une autre appli : « En attente », voyant gris, jamais rouge, et sa phrase."""
+    def en_attente(route):
+        reponse = route.fetch()
+        corps = reponse.json()
+        assert corps.get("services"), corps
+        f = corps["services"][0]
+        f.update(etat="attente", detail="Attend les taux de l'année.")
+        route.fulfill(response=reponse, json=corps)
+
+    motif = "**/api/applis/*/services"
+    page.route(motif, en_attente)
+    try:
+        _verifier_fiche_en_attente(page)
+    finally:
+        page.unroute(motif)
+
+
+def _verifier_fiche_en_attente(page):
+    if page.locator("svg.anneau").count() == 0:
+        page.get_by_role("button", name="Revenir à l'anneau").click()
+    ouvrir_service(page, "Proches", "Répertoire")
+    bouton = page.get_by_role("button", name="État", exact=True)
+    bouton.click()
+    region = page.get_by_role("region", name="Connexion de Répertoire")
+    tuile = region.locator("button[aria-expanded]").first
+    tuile.get_by_text("En attente", exact=True).wait_for()
+    voyant = tuile.locator("span[aria-hidden=true]")
+    assert "bg-muted-foreground" in voyant.get_attribute("class")
+    assert "text-destructive" not in tuile.inner_html()
+    tuile.click()
+    region.get_by_text("Attend les taux de l'année.").wait_for()
+    assert not _deborde(page)
+    bouton.click()

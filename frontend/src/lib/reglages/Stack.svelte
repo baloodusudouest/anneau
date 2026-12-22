@@ -145,7 +145,7 @@
   // ---------------------------------------------------------------- la liste des variables
   let cherche = $state('')
   let resoluDeplie = $state(false)    // 0.20 : bloc « homelab avec ses valeurs » replié
-  let voirResolu = $state(false)      // 0.20 : valeurs masquées tant que « Afficher » n'est pas touché
+  let voirResolu = $state(false)      // 0.20 : valeurs masquées tant que « Valeurs en clair » n'est pas choisi
   const plat = (t) => (t || '').toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '')
   const liste = $derived(pile.variables.filter((v) => !cherche.trim() || plat(v.nom + ' ' + v.services.join(' ')).includes(plat(cherche.trim()))))
   const valeurs = $derived(ouvertes?.valeurs || null)
@@ -286,7 +286,7 @@
                 </div>
               {/if}
               <div class="flex flex-wrap gap-3">
-                <Button variant="outline" aria-pressed={voirResolu} onclick={() => (voirResolu = !voirResolu)}>{voirResolu ? 'Masquer' : 'Afficher'}</Button>
+                <Button variant="outline" aria-pressed={voirResolu} onclick={() => (voirResolu = !voirResolu)}>Valeurs en clair</Button>
                 <Button onclick={() => copier(resolu.texte, 'Homelab avec ses valeurs')}>Copier le homelab</Button>
                 <Button variant="outline" onclick={() => telecharger(resolu.texte, 'homelab-avec-valeurs.yml')}>Télécharger</Button>
               </div>
@@ -295,7 +295,7 @@
                 <label class="sr-only" for="texte-resolu">Homelab avec ses valeurs</label>
                 <textarea id="texte-resolu" readonly rows="14" spellcheck="false" value={resolu.texte} onfocus={(ev) => ev.currentTarget.select()} class="w-full min-w-0 rounded-xl border bg-background p-3 font-mono text-petit"></textarea>
               {:else}
-                <p class="text-muted-foreground">Valeurs masquées : « Afficher » pour les voir, ou copie directement.</p>
+                <p class="text-muted-foreground">Valeurs masquées : « Valeurs en clair » pour les voir, ou copie directement.</p>
               {/if}
             {/if}
           </div>

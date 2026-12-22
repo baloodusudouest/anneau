@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 0.28.0 — 22 décembre 2026 (rattrapage du socle 0.18.0)
+
+### Interface
+
+- Fiches des autres applis : nouvel état « En attente » (voyant gris, jamais rouge), avec la phrase qui dit ce qui est attendu.
+- Boutons à bascule du socle : choisi en plein, pas choisi en contour. Les filtres de la carte gardent leur propre style ; le bouton « État » suit la règle (or plein quand il est ouvert), l'orange reste pour « à surveiller ».
+- Réglages › Stack : « Afficher » / « Masquer » devient la bascule « Valeurs en clair ».
+- Journal : une ligne dont l'annulation efface une donnée s'annule par un appui maintenu (un réglage passé de vide à rempli).
+- Un seul tableau des états d'une fiche (`lib/etats.js`) ; Liaisons n'annonce plus d'état brut.
+- Appui maintenu : un geste confirmé juste après un clic court ne peut plus l'être deux fois.
+
+### Serveur
+
+- Copie du socle 0.18.1 (`maison.py`, `journal.py`, `lib/services/*`, `Button`, `BoutonMaintenu`, `Journal`).
+- La copie de nuit du Journal prend l'heure réservée à l'Anneau par le socle (02:30, inchangée).
+
+### Jamais essayé sur la vraie installation
+
+- Une fiche « En attente » venant d'une vraie appli ; l'ajout de la colonne au `journal.db` du NAS au démarrage ; le rendu des boutons sur un vrai iPhone.
+
 ## 0.27.0 — 21 décembre 2026 (Immich d'un seul geste)
 
 **Décision du propriétaire** (21/12/2026) : dans « Applis à mettre à jour », Immich se met à jour d'un seul geste.

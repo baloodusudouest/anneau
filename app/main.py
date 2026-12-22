@@ -529,14 +529,15 @@ REGLAGES_NON_ANNULABLES = ("cle_publique", "veille")     # l'une garde ses expor
 
 
 def _noter(quoi: str, phrase: str, origine: str = "ecran", service: str | None = None, avant: dict | None = None,
-           apres: dict | None = None, annulable: bool = False, detail: str | None = None):
+           apres: dict | None = None, annulable: bool = False, detail: str | None = None, maintenir: bool = False):
     """Écrit au Journal ; rend le numéro de la ligne (None si le Journal est absent ou en panne : une panne du Journal
     n'empêche jamais le geste, il est déjà fait)."""
     j = ETAT.get("journal")
     if j is None:
         return None
     try:
-        return j.ecrire(quoi, phrase, origine, service, avant=avant, apres=apres, annulable=annulable, detail=detail)
+        return j.ecrire(quoi, phrase, origine, service, avant=avant, apres=apres, annulable=annulable, detail=detail,
+                        maintenir=maintenir)
     except Exception as exc:                                       # noqa: BLE001
         log.warning("geste fait, mais non noté au Journal (%s)", maison.message_erreur(exc))
         return None
@@ -551,7 +552,8 @@ def _noter_reglages(avant: dict, apres: dict, debut: str = "Réglage modifié") 
     if ordinaires:
         noms = ", ".join(REGLAGES_LIBELLES.get(k, "Un réglage") for k in ordinaires)
         _noter("reglage", f"{debut} : {noms}", "ecran", avant={k: avant.get(k) for k in ordinaires},
-               apres={k: apres[k] for k in ordinaires}, annulable=True)
+               apres={k: apres[k] for k in ordinaires}, annulable=True,
+               maintenir=any(not avant.get(k) and apres[k] for k in ordinaires))   # annuler viderait le réglage
     if autres:
         noms = ", ".join(REGLAGES_LIBELLES.get(k, "Un réglage") for k in autres)
         _noter("reglage-sans-valeur", f"{debut} : {noms}", "ecran")
@@ -575,7 +577,7 @@ def _ordre_au_journal(ligne: dict, texte: str) -> None:
     ecritures.ecrire_ordre(j, ligne, texte)
 
 
-HEURE_COPIE_JOURNAL = "02:30"       # heure de Paris, avant la collecte de nuit (03:30 par défaut)
+HEURE_COPIE_JOURNAL = maison.heure_copie(APPLI)    # heure de Paris, réservée à l'Anneau par le socle (0.18.0)
 
 
 async def _copie_de_nuit(cfg: Config) -> None:

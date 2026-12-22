@@ -145,7 +145,7 @@
         </form>
         <div class="ligne" role="group" aria-label="Familles">
           {#each Object.entries(carte.familles || {}) as [cle, f]}
-            <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={familles[cle] !== false} onclick={() => (familles = { ...familles, [cle]: familles[cle] === false })}>
+            <Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={familles[cle] !== false} onclick={() => (familles = { ...familles, [cle]: familles[cle] === false })}>
               <span class="puce" style="background:{cle === 'maison' ? 'var(--app)' : cle === 'stockage' ? '#8a8278' : '#7f93ab'}"></span>{f.nom}
             </Button>
           {/each}
@@ -156,10 +156,10 @@
             <option value="">Toutes les machines</option>
             {#each carte.machines as m}<option value={m.id}>{m.nom}</option>{/each}
           </select>
-          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>En panne</Button>
-          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={libelles} onclick={() => (libelles = !libelles)}>Libellés</Button>
-          <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={fond} onclick={() => (fond = !fond)} title="Connexion commune, accès, mises à jour d'image">Fils de fond</Button>
-          {#if autour}<Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed="true" onclick={toutVoir}>Autour de {idx.parId[autour]?.nom} ✕</Button>{/if}
+          <Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>En panne</Button>
+          <Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={libelles} onclick={() => (libelles = !libelles)}>Libellés</Button>
+          <Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={fond} onclick={() => (fond = !fond)} title="Connexion commune, accès, mises à jour d'image">Fils de fond</Button>
+          {#if autour}<Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed="true" onclick={toutVoir}>Autour de {idx.parId[autour]?.nom} ✕</Button>{/if}
         </div>
       </div>
     </Panel>

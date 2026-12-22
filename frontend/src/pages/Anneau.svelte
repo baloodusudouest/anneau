@@ -527,8 +527,7 @@
   /* toujours visibles, même quand la rangée défile */
   .actions-service { margin-left: auto; position: sticky; right: 0; display: flex; gap: 0.4rem; flex: none;
                      background: var(--background); box-shadow: -0.6rem 0 0.6rem var(--background); }
-  :global(.bouton-etat.surveiller) { color: var(--braise) !important; border-color: color-mix(in srgb, var(--braise) 60%, var(--border)) !important; }
-  :global(.bouton-etat[aria-pressed='true']) { color: #1e1a16 !important; background: var(--braise) !important; }
+  :global(.bouton-etat.surveiller[aria-pressed='false']) { color: var(--braise) !important; border-color: color-mix(in srgb, var(--braise) 60%, var(--border)) !important; }
   /* 0.22.7 : `.fiche.fiche-etat` (et pas `.fiche-etat`) : la règle `.fiche` plus bas, de même poids, la recentrait ;
      une fiche centrée plus haute que la zone débordait au-dessus du défilement (titre et « Mettre à jour » inatteignables). */
   .fiche.fiche-etat { justify-content: flex-start; overflow-y: auto; }

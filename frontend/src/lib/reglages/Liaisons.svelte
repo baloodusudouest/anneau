@@ -6,6 +6,7 @@
   // ne donne jamais d'ordre (la fiche Home Assistant n'appelle jamais le webhook de réveil).
   import { onMount } from 'svelte'
   import { api } from '$lib/api.js'
+  import { mot } from '$lib/etats.js'
   import { quand } from '$lib/temps.js'
   import FicheService from '$lib/services/FicheService.svelte'
   import Repliable from '$lib/components/Repliable.svelte'
@@ -25,7 +26,7 @@
     try {
       const n = await api.post(`/api/maison/services/${encodeURIComponent(f.id)}/verifier`)
       connexions = { ...connexions, services: connexions.services.map((x) => (x.id === n.id ? n : x)) }
-      annonces = { ...annonces, [f.id]: `${n.nom} : ${n.etat === 'repond' ? 'répond' : n.etat === 'ne_repond_pas' ? 'ne répond pas' : n.etat}.` }
+      annonces = { ...annonces, [f.id]: `${n.nom} : ${mot(n.etat).toLowerCase()}.` }
     } catch (x) { messages = { ...messages, [f.id]: x.message } }
     enCours = { ...enCours, [f.id]: '' }
   }

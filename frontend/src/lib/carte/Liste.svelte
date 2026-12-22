@@ -21,7 +21,7 @@
 </script>
 
 <div class="mb-3 flex flex-wrap gap-2">
-  <Button variant="outline" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>Seulement en panne</Button>
+  <Button variant="outline" data-selection="propre" class="h-auto min-h-9 rounded-full px-3 aria-pressed:border-muted-foreground aria-pressed:bg-secondary aria-pressed:text-foreground" aria-pressed={enPanne} onclick={() => (enPanne = !enPanne)}>Seulement en panne</Button>
 </div>
 {#each groupes as g (g.id)}
   {@const contientOuvert = g.services.some((x) => x.id === ouvert)}

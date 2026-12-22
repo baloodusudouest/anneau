@@ -47,7 +47,7 @@ Un seul écran Réglages (la roue, en haut à droite de l'anneau). L'accueil mon
 | Maison | `#/reglages/maison` | carte de la maison (pleine largeur), disques, dernières pannes closes ; raccourci « Maison » à côté de la roue |
 | Journal | `#/reglages/journal` | l'historique commun des gestes (réglages, exports, ordres, vérifications), avec l'annulation d'un réglage |
 
-**Stack et variables (0.20)** : le homelab s'importe en fichier ou se colle (bloc Markdown retiré, même vérification) ; sous les valeurs ouvertes (export chiffré ouvert ou export de Portainer collé), « Variables à coller dans Portainer » puis « Homelab avec ses valeurs » (règles de Docker Compose, commentaires intacts, masqué jusqu'à « Afficher », jamais envoyé au serveur).
+**Stack et variables (0.20)** : le homelab s'importe en fichier ou se colle (bloc Markdown retiré, même vérification) ; sous les valeurs ouvertes (export chiffré ouvert ou export de Portainer collé), « Variables à coller dans Portainer » puis « Homelab avec ses valeurs » (règles de Docker Compose, commentaires intacts, masqué jusqu'à « Valeurs en clair », jamais envoyé au serveur).
 
 Dans un thème : le fil, la barre des cinq thèmes (le thème ouvert souligné) et « Revenir à l'anneau ». Une section se vise par un troisième morceau (`#/reglages/stack/exports`, utilisé par la tuile « À traiter »). Les anciennes adresses mènent au bon thème : `#/variables` → Stack et variables, `#/sauvegardes` → Sauvegardes (liste), `#/carte` → Maison.
 
