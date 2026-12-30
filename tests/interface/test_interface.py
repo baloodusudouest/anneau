@@ -1431,3 +1431,42 @@ def test_030_batteries_a_recharger(page, monde):
     finally:
         envoyer(90)
         page.set_viewport_size(avant)
+
+
+# ---------------------------------------------------------------- 0.31.0 : version et changements d'un firmware
+def test_031_version_et_changements_du_firmware(page):
+    """Réglages › Services › Versions : installé face à publié ; un clic ouvre les changements, sans débordement."""
+    lien = "https://github.com/exemple-org/cadre"
+    corps = {"firmwares": [{"cle": "cadres-photo", "nom": "Cadres photo", "depot": "exemple-org/cadre", "version": "0.6.2", "commit": "aaaaaaa",
+             "publiee": "0.7.0", "a_jour": False, "nouveaux": 1, "plus": False, "erreur": "", "lu_le": "2027-01-12T10:00:00+01:00",
+             "lien": lien + "/commits/main/firmware", "changements": [
+                 {"commit": "bbbbbbb", "date": "2027-01-12T10:00:00Z", "titre": "feat(firmware): <b>" + "tres_long_nom_" * 12, "nouveau": True, "installe": False, "lien": lien + "/commit/b"},
+                 {"commit": "aaaaaaa", "date": "2026-07-10T10:00:00Z", "titre": "fix: ancien", "nouveau": False, "installe": True, "lien": lien + "/commit/a"}]}]}
+    page.route("**/api/firmwares", lambda r: r.fulfill(json=corps))
+    avant = page.viewport_size
+    base = page.url.split("#")[0]
+    try:
+        for largeur in ([360, 390] if page.ecran == "iphone" else [1280]):
+            page.set_viewport_size({"width": largeur, "height": avant["height"]})
+            page.goto(base + "#/reglages/services/versions")
+            page.reload()
+            zone = page.get_by_role("region", name="Versions")
+            bloc = zone.locator("[data-firmware=cadres-photo]")
+            bloc.get_by_text("Installé 0.6.2 · Publié 0.7.0").wait_for()
+            assert "1 modification depuis" in bloc.inner_text()
+            liste = bloc.get_by_role("list", name="Modifications du firmware de Cadres photo")
+            assert liste.count() == 0                                    # replié au départ
+            bloc.locator("summary").click()
+            liste.wait_for()
+            lignes = liste.get_by_role("listitem")
+            assert lignes.count() == 2 and "nouveau" in lignes.nth(0).inner_text() and "installé ici" in lignes.nth(1).inner_text()
+            assert "<b>" in lignes.nth(0).inner_text()                   # le titre d'autrui reste du texte
+            assert lignes.nth(1).get_by_role("link").get_attribute("href") == lien + "/commit/a"
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            assert not _deborde(page)
+            if os.environ.get("CAPTURES"):
+                page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-firmware-versions-{largeur}.png", full_page=True)
+    finally:
+        page.unroute("**/api/firmwares")
+        page.set_viewport_size(avant)
+        page.goto(base + "#/")

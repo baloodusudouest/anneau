@@ -29,6 +29,7 @@ ACCEPTE = ", ".join([
 ])
 DELAI = 15.0
 GITHUB = "https://api.github.com"
+HISTORIQUE = 30                    # 0.31.0 : modifications d'un firmware montrées au plus
 DUREE_VERSIONS_S = 3600            # 0.26.0 : une version publiée est gardée une heure (l'API GitHub sans jeton : 60 demandes par heure)
 DEPOT_GITHUB = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9._-]{1,100}$")
 # une étiquette « figée » : un numéro de version complet (v2.3.1, 1.19.0, 1.2.3-alpine). 0.18.1 : une étiquette
@@ -98,6 +99,7 @@ class Registres:
         self.delai = delai
         self._jetons: dict[tuple[str, str, str], str] = {}
         self._versions: dict[str, tuple[float, str]] = {}
+        self._historiques: dict[tuple[str, str, str], tuple[float, dict]] = {}   # 0.31.0
         # 0.18.2 : { "ghcr.io": (utilisateur, jeton) } — seulement pour les registres qui en ont besoin
         self._identifiants = {h.lower(): v for h, v in (identifiants or {}).items() if v and v[1]}
 
@@ -210,6 +212,31 @@ class Registres:
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             raise ErreurRegistre("réponse de GitHub illisible")
         return {"commit": commit, "date": date}
+
+    async def historique_firmware(self, depot: str, branche: str, dossier: str) -> dict:
+        """0.31.0 : les dernières modifications d'un dossier (30 au plus) et le numéro publié, gardés une heure :
+        {version, changements: [{commit, date, titre}], lu_t}. Le titre est la première ligne du message (texte d'autrui :
+        l'écran le montre comme du texte)."""
+        cle_ = (depot, branche, dossier)
+        garde = self._historiques.get(cle_)
+        if garde and time.time() - garde[0] < DUREE_VERSIONS_S:
+            return garde[1]
+        if not DEPOT_GITHUB.match(depot or ""):
+            raise ErreurRegistre(f"dépôt GitHub « {depot} » invalide")
+        r = await self._github(f"/repos/{depot}/commits", {"sha": branche, "per_page": str(HISTORIQUE),
+                                                          **({"path": dossier} if dossier else {})})
+        try:
+            changements = [{"commit": str(c["sha"]).lower(), "date": str(c["commit"]["committer"]["date"]),
+                            "titre": (str(c["commit"]["message"]).strip().splitlines() or [""])[0][:200]} for c in r.json()]
+        except (ValueError, LookupError, TypeError) as exc:
+            raise ErreurRegistre("réponse de GitHub illisible") from exc
+        changements = [c for c in changements if re.fullmatch(r"[0-9a-f]{40}", c["commit"])]
+        if not changements:
+            raise ErreurRegistre(f"aucune modification lisible dans {depot} ({branche}, {dossier or 'racine'})")
+        rendu = {"version": await self.version_firmware(depot, changements[0]["commit"], dossier),
+                 "changements": changements, "lu_t": time.time()}
+        self._historiques[cle_] = (time.time(), rendu)
+        return rendu
 
     async def version_firmware(self, depot: str, commit: str, dossier: str) -> str:
         """Le numéro écrit dans <dossier>/version.txt à ce commit ; vide s'il n'y en a pas (ce n'est pas une erreur)."""

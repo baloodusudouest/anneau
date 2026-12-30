@@ -9,6 +9,7 @@
   import { Button } from '$lib/components/ui/button/index.js'
   import Repliable from '$lib/components/Repliable.svelte'
   import Veille from '$lib/reglages/Veille.svelte'
+  import Firmwares from '$lib/reglages/Firmwares.svelte'
 
   let { ondeconnecte } = $props()
   let e = $state(null)
@@ -120,6 +121,7 @@
       </div>
       </Repliable>
     {/if}
+    <Firmwares />
   </section>
 
   <section class="mt-3 rounded-2xl border bg-card p-5" aria-label="Bac à sable" id="section-bac" tabindex="-1">

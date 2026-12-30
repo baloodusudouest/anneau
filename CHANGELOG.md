@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.31.0 — 30 décembre 2026 (version du firmware et ses changements)
+
+**Demande du propriétaire** (30/12/2026) : voir la version du firmware des cadres PicPak face à celle publiée, et ses changements en un clic.
+
+- Réglages › Services › Versions : « Appareils flashés à la main », une ligne par rubrique `firmwares:` (« Installé 0.6.2 · Publié 0.6.2 », « à jour »).
+- Un clic ouvre les 30 dernières modifications du firmware, les nouvelles marquées, celle installée aussi, chacune avec son lien GitHub.
+- « À faire quand tu veux » : la ligne d'un firmware à installer mène à cette section.
+- `GET /api/firmwares` (session, lecture seule), GitHub relu une fois par heure au plus ; marche sans Portainer.
+
+### Jamais essayé sur la vraie installation
+
+- La lecture du vrai dépôt par l'API GitHub depuis le NAS.
+
 ## 0.30.0 — 30 décembre 2026 (batteries à recharger)
 
 **Demande du propriétaire** (30/12/2026) : voir dans l'Anneau les cadres PicPak à recharger.

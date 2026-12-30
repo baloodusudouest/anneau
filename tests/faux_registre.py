@@ -18,6 +18,7 @@ class FauxRegistres:
         self.manifestes: dict[tuple[str, str, str], str] = {}   # (hôte, dépôt, étiquette) → empreinte
         self.publications: dict[str, str] = {}                   # dépôt GitHub → étiquette de la dernière publication
         self.firmwares: dict[str, tuple[str, str, str]] = {}      # 0.29.0 : dépôt → (commit, date, version.txt)
+        self.anciens: dict[str, list[tuple[str, str, str]]] = {}   # 0.31.0 : dépôt → (commit, date, message) plus vieux
         self.appels: list[tuple[str, str]] = []
         self.injoignables: set[str] = set()
         self.prives: set[str] = set()                            # dépôts dont le jeton anonyme est refusé
@@ -42,8 +43,10 @@ class FauxRegistres:
             f = self.firmwares.get(chemin.removeprefix("/repos/").removesuffix("/commits"))
             if not f:
                 return httpx.Response(404, json={"message": "Not Found"})
-            assert r.url.params.get("per_page") == "1" and r.url.params.get("sha") and r.url.params.get("path")
-            return httpx.Response(200, json=[{"sha": f[0], "commit": {"committer": {"date": f[1]}}}])
+            assert r.url.params.get("sha") and r.url.params.get("path")
+            n = int(r.url.params["per_page"])
+            tout = [(f[0], f[1], "Dernière modification\n\ndétail")] + self.anciens.get(chemin.removeprefix("/repos/").removesuffix("/commits"), [])
+            return httpx.Response(200, json=[{"sha": s, "commit": {"committer": {"date": d}, "message": m}} for s, d, m in tout[:n]])
         if hote == "api.github.com" and "/contents/" in chemin:
             f = self.firmwares.get(chemin.removeprefix("/repos/").split("/contents/")[0])
             return httpx.Response(200, text=f[2] + "\n") if f and f[2] else httpx.Response(404, json={"message": "Not Found"})

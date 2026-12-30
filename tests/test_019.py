@@ -164,7 +164,7 @@ ROUTES = {
     ("GET", "/api/conteneurs/{cle}/stats"): "lecture", ("GET", "/api/applis/{cle}/services"): "lecture",
     ("POST", "/api/applis/{cle}/services/{service}/verifier"): "lecture",
     ("POST", "/api/pannes/vue"): "chez-soi", ("POST", "/api/sante/vu"): "chez-soi",
-    ("GET", "/api/versions"): "lecture", ("GET", "/api/versions/nouveautes"): "lecture", ("POST", "/api/versions/vues"): "chez-soi",
+    ("GET", "/api/versions"): "lecture", ("GET", "/api/firmwares"): "lecture", ("GET", "/api/versions/nouveautes"): "lecture", ("POST", "/api/versions/vues"): "chez-soi",
     ("POST", "/api/recharger"): "chez-soi", ("POST", "/api/services/importer"): "chez-soi",
     ("GET", "/externe/services"): "lecture", ("GET", "/api/reglages"): "lecture", ("PUT", "/api/reglages"): "chez-soi",
     ("GET", "/api/cle-publique"): "lecture", ("PUT", "/api/cle-publique"): "secret",

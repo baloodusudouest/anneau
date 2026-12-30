@@ -1150,6 +1150,31 @@ def lire_versions():
     return {"tuiles": tuiles, "publiees_lues_le": versions.publiees(ETAT["cfg"].data)["essaye_le"]}
 
 
+@app.get("/api/firmwares")
+async def lire_firmwares():
+    """0.31.0 — Réglages › Versions : les appareils flashés à la main (cadres PicPak) : firmware installé (écrit dans
+    services.yaml), firmware publié et ses dernières modifications (GitHub, gardées une heure). Lecture seule."""
+    sortie = []
+    for f in ETAT["veille"].fichier.firmwares:
+        base = f"https://github.com/{f['depot']}"
+        x = {"cle": f["cle"], "nom": f["nom"], "depot": f["depot"], "version": f["version"], "commit": f["commit"][:7],
+             "publiee": "", "a_jour": None, "nouveaux": 0, "plus": False, "changements": [], "erreur": "", "lu_le": "",
+             "lien": f"{base}/commits/{f['branche']}" + (f"/{f['dossier']}" if f["dossier"] else "")}
+        try:
+            h = await ETAT["majs"].registres.historique_firmware(f["depot"], f["branche"], f["dossier"])
+        except registres.ErreurRegistre as exc:
+            sortie.append({**x, "erreur": str(exc)})
+            continue
+        rang = next((i for i, c in enumerate(h["changements"]) if c["commit"].startswith(f["commit"])), None)
+        nouveaux = len(h["changements"]) if rang is None else rang
+        sortie.append({**x, "publiee": h["version"], "a_jour": nouveaux == 0, "nouveaux": nouveaux, "plus": rang is None,
+                       "lu_le": datetime.fromtimestamp(h["lu_t"]).astimezone().isoformat(timespec="seconds"),
+                       "changements": [{"commit": c["commit"][:7], "date": c["date"], "titre": c["titre"], "nouveau": i < nouveaux,
+                                        "installe": i == rang, "lien": f"{base}/commit/{c['commit']}"}
+                                       for i, c in enumerate(h["changements"])]})
+    return {"firmwares": sortie}
+
+
 @app.get("/api/versions/nouveautes")
 def nouveautes():
     """Ce qui a changé de version depuis le dernier « Vu » (une heure pour l'Anneau, pas par navigateur)."""

@@ -49,6 +49,7 @@
           <div class="ligne">
             <span>
               <b>{x.nom}</b>{#if m.deux_machines && x.machine} <span class="machine">{x.machine}</span>{/if}{#if x.phrase} <span class="phrase">{x.phrase}</span>{/if}
+              {#if x.sorte === 'firmware'}<a class="voir" href="#/reglages/services/versions">Voir ce qui a changé</a>{/if}
               {#if x.membres}<small>{x.membres.join(' puis ')}</small>{/if}
               {#if x.protege}<small class="protege">{x.protege.charAt(0).toUpperCase() + x.protege.slice(1)}</small>{/if}
               {#if x.ordre}
@@ -106,6 +107,7 @@
   .machine { display: inline-block; margin-left: 0.35rem; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 9999px;
              font-size: var(--text-mini); color: var(--muted-foreground); vertical-align: 1px; }
   .phrase { display: block; color: var(--muted-foreground); font-size: var(--text-secondaire); font-variant-numeric: tabular-nums; }
+  .voir { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--text-secondaire); text-decoration: underline; text-underline-offset: 4px; }
   small { display: block; color: var(--muted-foreground); font-size: var(--text-petit); }
   .protege { color: var(--braise); }
   .echec { color: var(--destructive); }

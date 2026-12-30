@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (30/12/2026) — 0.31.0 : version installée et publiée d'un firmware, avec ses changements. `registres.historique_firmware` (30 commits, gardé une heure), `GET /api/firmwares` (`main.lire_firmwares`), `lib/reglages/Firmwares.svelte` (dans Réglages › Services › Versions), lien depuis `MisesAJour.svelte`. Tests `test_031.py`, `test_031_…` (écran). Jamais essayé sur la vraie installation.
+
 ## État (30/12/2026) — 0.30.0 : batteries à recharger. `veille._batteries` (champ `batteries` de `POST /api/ha/etat`), `machines["batteries"]`, ligne `sorte: batterie` dans `a_faire`. **Geste à faire** (propriétaire) : package Home Assistant `systeme/anneau.yaml` v1.2. Tests `test_030.py`, `test_030_…` (écran). Jamais essayé sur la vraie installation.
 
 ## État (30/12/2026) — 0.29.0 : firmware des cadres PicPak (`docs/ajout-0.29.0.md`). `services._firmwares` (rubrique `firmwares:`), `registres.dernier_firmware` / `version_firmware` / `_github`, `majs._examiner_firmwares` et `self.firmwares` (à part de `lignes` : aucune route d'ordre ne les connaît ; gardé dans `majs.json`), `MisesAJour.svelte` (sorte `firmware`, titre « N mises à jour à faire »). **Geste à faire** (propriétaire) : importer le `services.yaml` du coffre. Tests `test_029.py`, `test_029_…` (écran). Jamais essayé sur la vraie installation.
