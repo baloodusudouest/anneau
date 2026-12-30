@@ -5,6 +5,7 @@
   // Une version figée dans la stack (Immich…) n'a pas de bouton : la phrase dit quelle variable changer.
   // Le serveur vérifie tout (session, origine, ligne connue, étiquette de la stack, conteneur allumé, lecture seule) :
   // on n'envoie que l'identifiant de la ligne, et « protege: true » après la seconde confirmation.
+  // 0.29.0 : le firmware d'appareils flashés à la main (cadres PicPak) : une ligne sans bouton.
   // 0.27.0 : des conteneurs qui vont ensemble (Immich) font une seule ligne et un seul bouton (`membres`).
   // 0.21 : le QNAP (stack media) dans la même liste ; avec deux machines, chaque ligne dit la sienne, et une machine
   // injoignable est dite à part sans cacher l'autre.
@@ -20,8 +21,9 @@
   let attente = $state('')            // id en cours d'envoi
 
   const lignes = $derived(m?.lignes || [])
-  const aFaire = $derived(lignes.filter((x) => x.sorte === 'maj' || x.sorte === 'figee'))
-  const titre = $derived(m.nombre === 1 ? '1 appli à mettre à jour' : `${m.nombre} applis à mettre à jour`)
+  const aFaire = $derived(lignes.filter((x) => x.sorte === 'maj' || x.sorte === 'figee' || x.sorte === 'firmware'))
+  const firmware = $derived(lignes.some((x) => x.sorte === 'firmware'))   // 0.29.0 : un cadre PicPak n'est pas une appli
+  const titre = $derived(firmware ? `${m.nombre} mise${m.nombre > 1 ? 's' : ''} à jour à faire` : m.nombre === 1 ? '1 appli à mettre à jour' : `${m.nombre} applis à mettre à jour`)
 
   async function focaliser(sel) { await tick(); document.querySelector(sel)?.focus() }
   function demander(x) { etape = { ...etape, [x.id]: 1 }; messages = { ...messages, [x.id]: '' }; focaliser(`[data-oui="${x.id}"]`) }
@@ -41,7 +43,7 @@
 <li class="majs">
   <!-- 0.26 : le bloc est toujours repliable (seuil 0), replié au départ ; « Vérifier les mises à jour » vit sur l'accueil -->
   <Repliable {titre} nombre={aFaire.length} seuil={0} ouvert={false}>
-    <ul class="detail" aria-label="Applis à mettre à jour">
+    <ul class="detail" aria-label={firmware ? 'Mises à jour à faire' : 'Applis à mettre à jour'}>
       {#each lignes as x (x.id)}
         <li>
           <div class="ligne">

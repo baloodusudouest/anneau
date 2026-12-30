@@ -1020,7 +1020,8 @@ def _phrase_verification(m) -> str:
     if v.get("erreur"):
         return "Portainer ne répond pas."
     n = v.get("nombre", 0)
-    reste = "Tout est à jour." if not n else (f"{n} appli à mettre à jour." if n == 1 else f"{n} applis à mettre à jour.")
+    reste = "Tout est à jour." if not n else (f"{n} mise{'s' if n > 1 else ''} à jour à faire." if m.firmwares else
+                                           f"{n} appli à mettre à jour." if n == 1 else f"{n} applis à mettre à jour.")
     non = len(v.get("non_verifiees") or [])
     return reste + (f" {non} image{'s' if non > 1 else ''} non vérifiée{'s' if non > 1 else ''}." if non else "")
 

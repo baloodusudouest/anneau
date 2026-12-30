@@ -89,6 +89,7 @@ class Fichier:
     exemple: bool = False
     erreurs: tuple[str, ...] = field(default=())
     figees: tuple[dict, ...] = ()   # 0.18 : versions figées dans la stack : {conteneur (motif), depot (GitHub), variable}
+    firmwares: tuple[dict, ...] = ()   # 0.29.0 : firmwares d'appareils suivis sur GitHub (cadres PicPak)
     groupes: tuple[dict, ...] = GROUPES_DEFAUT   # 0.27.0 : conteneurs mis à jour ensemble
 
 
@@ -211,6 +212,32 @@ def _figees(brut, erreurs: list[str]) -> tuple[dict, ...]:
             erreurs.append(f"figees : variable « {variable} » invalide, ignorée.")
             variable = ""
         sortie.append({"conteneur": motif, "depot": depot, "variable": variable})
+    return tuple(sortie)
+
+
+def _firmwares(brut, erreurs: list[str]) -> tuple[dict, ...]:
+    """0.29.0 : « firmwares: » — le firmware d'appareils qu'aucun conteneur ne porte (cadres PicPak), suivi sur GitHub :
+    { nom: Cadres PicPak, depot: gottz/open-picpak, branche: root, dossier: firmware, version: 0.6.2, commit: 745c841 }.
+    `commit` est la dernière modification du dossier installée sur les appareils ; elle se change ici après un flashage."""
+    sortie, vus = [], set()
+    for x in brut if isinstance(brut, list) else []:
+        if not isinstance(x, dict):
+            erreurs.append("firmwares : une ligne illisible écartée.")
+            continue
+        d = {k: str(x.get(k) or "").strip() for k in ("nom", "depot", "branche", "dossier", "version", "commit")}
+        d["commit"] = d["commit"].lower()
+        d["cle"] = re.sub(r"[^a-z0-9]+", "-", d["nom"].lower()).strip("-")
+        chemin = r"[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*"
+        raison = ("nom manquant ou en double" if not d["cle"] or d["cle"] in vus else
+                  "dépôt invalide (propriétaire/dépôt)" if not DEPOT_GITHUB.match(d["depot"]) else
+                  "branche invalide" if not re.fullmatch(chemin, d["branche"]) else
+                  "dossier invalide" if d["dossier"] and not re.fullmatch(chemin, d["dossier"]) else
+                  "commit invalide (7 à 40 caractères, entre guillemets)" if not re.fullmatch(r"[0-9a-f]{7,40}", d["commit"]) else "")
+        if raison:
+            erreurs.append(f"firmwares : « {d['nom'] or '?'} » écarté : {raison}.")
+            continue
+        vus.add(d["cle"])
+        sortie.append(d)
     return tuple(sortie)
 
 
@@ -359,4 +386,4 @@ def comprendre(texte: str, exemple: bool = False, modifie_le: str = "") -> Fichi
         lu_le=datetime.now().astimezone().isoformat(timespec="seconds"),
         modifie_le=modifie_le,
         exemple=exemple, figees=_figees(brut.get("figees"), erreurs),
-        groupes=_groupes(brut, erreurs), erreurs=tuple(erreurs))
+        firmwares=_firmwares(brut.get("firmwares"), erreurs), groupes=_groupes(brut, erreurs), erreurs=tuple(erreurs))

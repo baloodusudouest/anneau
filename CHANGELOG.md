@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.29.0 — 30 décembre 2026 (firmware des cadres PicPak)
+
+**Demande du propriétaire** (30/12/2026) : l'Anneau dit quand un firmware est à installer sur les cadres PicPak.
+
+- Nouvelle rubrique `firmwares:` de `services.yaml` : firmware d'appareils flashés à la main, suivi sur GitHub.
+- « À faire quand tu veux » : une ligne sans bouton quand le dossier du firmware a changé depuis le commit installé, avec le numéro de version s'il a changé. Même vérification que les applis (toutes les 6 h et « Vérifier les mises à jour »).
+- GitHub muet : la ligne d'avant reste, la raison est dite dans « Images non vérifiées ».
+- Rien n'est flashé par l'Anneau ; aucune route d'ordre ne connaît ces lignes.
+
+### Jamais essayé sur la vraie installation
+
+- La lecture du vrai dépôt par l'API GitHub depuis le NAS.
+
 ## 0.28.0 — 22 décembre 2026 (rattrapage du socle 0.18.0)
 
 ### Interface

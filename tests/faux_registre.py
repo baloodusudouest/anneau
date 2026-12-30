@@ -17,6 +17,7 @@ class FauxRegistres:
     def __init__(self):
         self.manifestes: dict[tuple[str, str, str], str] = {}   # (hôte, dépôt, étiquette) → empreinte
         self.publications: dict[str, str] = {}                   # dépôt GitHub → étiquette de la dernière publication
+        self.firmwares: dict[str, tuple[str, str, str]] = {}      # 0.29.0 : dépôt → (commit, date, version.txt)
         self.appels: list[tuple[str, str]] = []
         self.injoignables: set[str] = set()
         self.prives: set[str] = set()                            # dépôts dont le jeton anonyme est refusé
@@ -37,6 +38,15 @@ class FauxRegistres:
         self.appels.append((r.method, f"{hote}{chemin}"))
         if hote in self.injoignables:
             raise httpx.ConnectError("refusé", request=r)
+        if hote == "api.github.com" and chemin.endswith("/commits"):
+            f = self.firmwares.get(chemin.removeprefix("/repos/").removesuffix("/commits"))
+            if not f:
+                return httpx.Response(404, json={"message": "Not Found"})
+            assert r.url.params.get("per_page") == "1" and r.url.params.get("sha") and r.url.params.get("path")
+            return httpx.Response(200, json=[{"sha": f[0], "commit": {"committer": {"date": f[1]}}}])
+        if hote == "api.github.com" and "/contents/" in chemin:
+            f = self.firmwares.get(chemin.removeprefix("/repos/").split("/contents/")[0])
+            return httpx.Response(200, text=f[2] + "\n") if f and f[2] else httpx.Response(404, json={"message": "Not Found"})
         if hote == "api.github.com":
             depot = chemin.removeprefix("/repos/").removesuffix("/releases/latest")
             if depot in self.publications:

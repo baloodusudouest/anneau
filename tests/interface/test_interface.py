@@ -1365,3 +1365,40 @@ def _verifier_fiche_en_attente(page):
     region.get_by_text("Attend les taux de l'année.").wait_for()
     assert not _deborde(page)
     bouton.click()
+
+
+# ---------------------------------------------------------------- 0.29.0 : firmware des cadres PicPak
+def test_029_firmware_sans_bouton(page):
+    """La ligne d'un firmware : sa phrase, pas de bouton, rien ne déborde, sur ordinateur et sur téléphone."""
+    phrase = "firmware 0.6.2 → 0.7.0 (du 12/01/2027) : à flasher à la main"
+
+    def avec_firmware(route):
+        reponse = route.fetch()
+        corps = reponse.json()
+        m = corps["majs"]
+        m["lignes"].append({"id": "firmware:cadres", "nom": "Cadres photo", "sorte": "firmware", "phrase": phrase, "machine": "",
+                            "version": "0.6.2", "version_neuve": "0.7.0", "protege": "", "ordre": None, "bouton": False, "pourquoi": ""})
+        m["nombre"] += 1
+        route.fulfill(response=reponse, json=corps)
+
+    avant = page.viewport_size
+    base = page.url.split("#")[0]
+    page.route("**/api/etat", avec_firmware)
+    try:
+        for largeur in ([360, 390] if page.ecran == "iphone" else [1280]):
+            page.set_viewport_size({"width": largeur, "height": avant["height"]})
+            page.goto(base + "#/")
+            page.reload()
+            page.locator("svg.anneau").wait_for()
+            zone = page.get_by_role("region", name="À faire quand tu veux")
+            zone.get_by_text(re.compile(r"mises? à jour à faire")).first.click()
+            ligne = zone.get_by_role("list", name=re.compile("Mises à jour à faire")).get_by_role("listitem").filter(has_text="Cadres photo")
+            ligne.get_by_text(phrase).wait_for()
+            assert ligne.get_by_role("button").count() == 0
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            assert not _deborde(page)
+            if os.environ.get("CAPTURES"):
+                page.screenshot(path=f"{os.environ['CAPTURES']}/anneau-firmware-{largeur}.png", full_page=True)
+    finally:
+        page.unroute("**/api/etat")
+        page.set_viewport_size(avant)

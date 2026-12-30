@@ -194,3 +194,42 @@ class Registres:
             raise ErreurRegistre(f"publication sans étiquette dans {depot}")
         self._versions[depot] = (time.time(), v)
         return v
+
+    async def dernier_firmware(self, depot: str, branche: str, dossier: str) -> dict:
+        """0.29.0 : la dernière modification d'un dossier sur une branche : {commit, date}. Pour un firmware dont l'auteur
+        ne publie ni version ni étiquette (open-picpak)."""
+        if not DEPOT_GITHUB.match(depot or ""):
+            raise ErreurRegistre(f"dépôt GitHub « {depot} » invalide")
+        r = await self._github(f"/repos/{depot}/commits", {"sha": branche, "per_page": "1",
+                                                          **({"path": dossier} if dossier else {})})
+        try:
+            c = r.json()[0]
+            commit, date = str(c["sha"]).lower(), str(c["commit"]["committer"]["date"])
+        except (ValueError, LookupError, TypeError) as exc:
+            raise ErreurRegistre(f"aucune modification lisible dans {depot} ({branche}, {dossier or 'racine'})") from exc
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ErreurRegistre("réponse de GitHub illisible")
+        return {"commit": commit, "date": date}
+
+    async def version_firmware(self, depot: str, commit: str, dossier: str) -> str:
+        """Le numéro écrit dans <dossier>/version.txt à ce commit ; vide s'il n'y en a pas (ce n'est pas une erreur)."""
+        chemin = f"{dossier}/version.txt" if dossier else "version.txt"
+        try:
+            r = await self._github(f"/repos/{depot}/contents/{chemin}", {"ref": commit}, "application/vnd.github.raw+json")
+        except ErreurRegistre:
+            return ""
+        v = r.text.strip()
+        return v if re.fullmatch(r"v?\d+(\.\d+){1,3}[0-9A-Za-z.+-]{0,20}", v) else ""
+
+    async def _github(self, chemin: str, params: dict, accepte: str = "application/vnd.github+json") -> httpx.Response:
+        try:
+            async with httpx.AsyncClient(transport=self._transport, timeout=self.delai, follow_redirects=True,
+                                         headers={"User-Agent": "anneau", "Accept": accepte}) as c:
+                r = await c.get(GITHUB + chemin, params=params)
+        except httpx.HTTPError as exc:
+            raise ErreurRegistre(f"GitHub injoignable ({exc.__class__.__name__})") from exc
+        if r.status_code in (403, 429):
+            raise ErreurRegistre("GitHub limite les demandes : réessayer plus tard")
+        if r.status_code != 200:
+            raise ErreurRegistre(f"GitHub a répondu {r.status_code}")
+        return r

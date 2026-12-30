@@ -29,6 +29,10 @@ nouvelle image seule, sans attendre « en marche » ; Watchtower qui ne voit auc
 une seule ligne et un seul geste. Les lignes restent lues et gardées par conteneur ; le regroupement se fait à l'affichage
 et à l'ordre (docs/ajout-0.27.0.md). Tous sont contrôlés avant le premier appel ; ils partent l'un après l'autre, et le
 suivant n'est lancé que si le précédent a fini. Une seule ligne au Journal, à la fin du geste.
+
+0.29.0 (30/12/2026, demande du propriétaire) : le firmware d'appareils flashés à la main (cadres PicPak), rubrique
+`firmwares:` de services.yaml. Une ligne sans bouton quand le dossier du firmware a changé sur GitHub depuis le commit
+installé. Ces lignes vivent à part (`self.firmwares`) : aucune route d'ordre ne les connaît (docs/ajout-0.29.0.md).
 """
 from __future__ import annotations
 
@@ -90,6 +94,7 @@ class MisesAJour:
         m = self._lire()
         self.lignes: dict[str, dict] = m.get("lignes", {})
         self.ordres: dict[str, dict] = m.get("ordres", {})
+        self.firmwares: dict[str, dict] = m.get("firmwares", {})
         self.non_verifiees: list[dict] = m.get("non_verifiees", [])
         self.lu_le: str = m.get("lu_le", "")
         self.lu_t: float = float(m.get("lu_t") or 0)
@@ -123,7 +128,7 @@ class MisesAJour:
             return {}
         if not isinstance(d, dict):
             return {}
-        for k in ("lignes", "ordres"):
+        for k in ("lignes", "ordres", "firmwares"):
             if not isinstance(d.get(k, {}), dict):
                 d[k] = {}
         return d
@@ -132,7 +137,8 @@ class MisesAJour:
         try:
             self.data.mkdir(parents=True, exist_ok=True)
             neuf = self.data / (FICHIER + ".nouveau")
-            neuf.write_text(json.dumps({"lignes": self.lignes, "ordres": self.ordres, "non_verifiees": self.non_verifiees,
+            neuf.write_text(json.dumps({"lignes": self.lignes, "ordres": self.ordres, "firmwares": self.firmwares,
+                                        "non_verifiees": self.non_verifiees,
                                         "lu_le": self.lu_le, "lu_t": self.lu_t, "erreur": self.erreur,
                                         "injoignables": self.injoignables},
                                        ensure_ascii=False, indent=1), encoding="utf-8")
@@ -203,9 +209,37 @@ class MisesAJour:
         if self.qnap is None:
             self.injoignables.pop("qnap", None)
             lignes = {k: v for k, v in lignes.items() if (v.get("machine") or "synology") != "qnap"}
+        self.firmwares = await self._examiner_firmwares(fichier, non)
         self.lignes, self.non_verifiees = lignes, sorted(non, key=lambda x: x["nom"])
         self.lu_t, self.lu_le = self._horloge(), maintenant()
         self._garder()
+
+    async def _examiner_firmwares(self, fichier, non: list[dict]) -> dict[str, dict]:
+        """0.29.0 : les firmwares suivis qui ont changé sur GitHub depuis le commit installé. GitHub muet : l'ancienne
+        ligne reste si elle parle toujours du même commit installé, et la raison est dite."""
+        sortie = {}
+        for f in getattr(fichier, "firmwares", ()):
+            ident = f"firmware:{f['cle']}"
+            try:
+                neuf = await self.registres.dernier_firmware(f["depot"], f["branche"], f["dossier"])
+            except ErreurRegistre as exc:
+                non.append({"nom": f["nom"], "machine": "", "raison": str(exc)})
+                if (self.firmwares.get(ident) or {}).get("installe") == f["commit"]:
+                    sortie[ident] = self.firmwares[ident]
+                continue
+            if neuf["commit"].startswith(f["commit"]):
+                continue
+            version = await self.registres.version_firmware(f["depot"], neuf["commit"], f["dossier"])
+            a, b = cle_version(f["version"]), cle_version(version)
+            jour = "/".join(reversed(neuf["date"][:10].split("-")))
+            if a and b and b > a:
+                quoi = f"firmware {f['version'].lstrip('v')} → {version.lstrip('v')} (du {jour})"
+            else:
+                quoi = f"firmware modifié le {jour}" + (f", toujours numéroté {version.lstrip('v')}" if b and a == b else "")
+            sortie[ident] = {"id": ident, "nom": f["nom"], "sorte": "firmware", "installe": f["commit"],
+                             "version": f["version"], "version_neuve": version, "commit": neuf["commit"][:7],
+                             "phrase": f"{quoi} : à flasher à la main"}
+        return sortie
 
     def _tuile(self, nom: str, fichier, m: Machine | None = None) -> object | None:
         m = m or self.synology
@@ -581,8 +615,11 @@ class MisesAJour:
                            "bouton": ligne.get("sorte") == "maj" and ident in affichees and not pourquoi,
                            **({"membres": membres} if membres else {}),
                            "pourquoi": pourquoi})
+        for ident, f in self.firmwares.items():               # 0.29.0 : jamais de bouton ni d'ordre
+            sortie.append({**{k: f.get(k, "") for k in ("id", "nom", "sorte", "phrase", "version", "version_neuve")},
+                           "machine": "", "protege": "", "ordre": None, "bouton": False, "pourquoi": ""})
         sortie.sort(key=lambda x: (x["sorte"] != "maj", (x["nom"] or "").lower()))
-        a_faire = [x for x in sortie if x["id"] in affichees]
+        a_faire = [x for x in sortie if x["id"] in affichees or x["id"] in self.firmwares]
         return {"actif": True, "lignes": sortie, "nombre": len(a_faire), "lu_le": self.lu_le, "erreur": self.erreur,
                 "non_verifiees": self.non_verifiees, "en_verification": self.en_verification,
                 "en_cours": self.en_cours(), "deux_machines": self.qnap is not None,

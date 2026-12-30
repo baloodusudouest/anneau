@@ -21,6 +21,11 @@ familles:
 figees:
   - { conteneur: "galerie-*", depot: exemple-org/galerie, variable: GALERIE_VERSION }
 
+# 0.29.0 : firmware d'appareils flashés à la main, suivi sur GitHub : l'Anneau dit dans « À faire » que le dossier du
+# firmware a changé depuis `commit` (sans bouton). Après un flashage, changer `version` et `commit` ici.
+firmwares:
+  - { nom: Cadres photo, depot: exemple-org/cadre, branche: main, dossier: firmware, version: 1.0.0, commit: "abc1234" }
+
 # 0.27.0 : conteneurs qui se mettent à jour d'un seul geste, l'un après l'autre dans l'ordre écrit. Sans cette rubrique,
 # l'Anneau a un seul groupe, « Immich » (immich_server puis immich_machine_learning). L'écrire la remplace.
 # groupes:
