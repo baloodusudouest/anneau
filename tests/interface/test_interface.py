@@ -1402,3 +1402,32 @@ def test_029_firmware_sans_bouton(page):
     finally:
         page.unroute("**/api/etat")
         page.set_viewport_size(avant)
+
+
+# ---------------------------------------------------------------- 0.30.0 : batteries à recharger (cadres PicPak)
+def test_030_batteries_a_recharger(page, monde):
+    """Sept cadres vides : une seule ligne dans « À faire », l'accueil reste « Tout va bien », rien ne déborde."""
+    def envoyer(p):
+        corps = json.dumps({"batteries": [{"nom": f"Chambre {i}", "groupe": "Cadres photo", "pourcentage": p, "faible": p < 10}
+                                          for i in range(7)]}).encode()
+        r = urllib.request.Request(monde[0] + "/api/ha/etat", data=corps, headers={"Content-Type": "application/json", "X-Anneau-Secret": SECRET})
+        return json.loads(urllib.request.urlopen(r).read())
+    avant = page.viewport_size
+    base = page.url.split("#")[0]
+    try:
+        assert envoyer(4)["pannes"] == 0
+        for largeur in ([360, 390] if page.ecran == "iphone" else [1280]):
+            page.set_viewport_size({"width": largeur, "height": avant["height"]})
+            page.goto(base + "#/")
+            page.reload()
+            page.locator("svg.anneau").wait_for()
+            attendre_centre(page, "Tout va bien")
+            zone = page.get_by_role("region", name="À faire quand tu veux")
+            ligne = zone.get_by_role("listitem").filter(has_text="Cadres photo à recharger : Chambre 0 (4 %)")
+            ligne.wait_for()
+            assert ligne.count() == 1
+            assert page.evaluate(HORS_ECRAN, largeur) == []
+            assert not _deborde(page)
+    finally:
+        envoyer(90)
+        page.set_viewport_size(avant)

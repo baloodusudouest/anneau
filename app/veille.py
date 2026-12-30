@@ -146,7 +146,7 @@ class Veille:
         self.closes: list[dict] = []
         self.a_notifier: list[dict] = []        # ouvertures et clôtures pas encore dites à Home Assistant
         self.derniere_sonde: str = ""
-        self.machines: dict = {"volumes": [], "mises_a_jour": [], "recu_le": "", "recu_a": None}
+        self.machines: dict = {"volumes": [], "mises_a_jour": [], "batteries": [], "recu_le": "", "recu_a": None}
         self.demarrage = horloge()
         self.boucle_a, self.boucle_le = self.demarrage, maintenant()   # 0.12 : dernière boucle de veille finie
         self._relire()
@@ -369,7 +369,7 @@ class Veille:
                             "pourcentage": pourcentage, "etat": str(v.get("etat", "")).strip()})
         mises = [{"machine": str(m.get("machine", "")).strip(), "version": str(m.get("version", "")).strip()}
                  for m in (envoi.get("mises_a_jour") or []) if isinstance(m, dict) and m.get("disponible") in (True, "on", "true", "True")]
-        self.machines = {"volumes": volumes, "mises_a_jour": mises, "recu_le": maintenant(), "recu_a": self._horloge()}
+        self.machines = {"volumes": volumes, "mises_a_jour": mises, "batteries": self._batteries(envoi.get("batteries")), "recu_le": maintenant(), "recu_a": self._horloge()}
         vus = set()
         for v in volumes:
             c = "volume:" + cle(v["machine"] + " " + v["nom"])
@@ -386,6 +386,23 @@ class Veille:
                 self._clore(c, f"{nom} est redescendu à {pct} %", f"{pct} %")
         self._clore("ha", "Home Assistant envoie de nouveau son état", "envoie de nouveau son état")
         return self.pour_ha()
+
+    @staticmethod
+    def _batteries(brut) -> list[dict]:
+        """0.30.0 : les appareils à recharger (cadres PicPak), une entrée par groupe : {groupe, appareils: [« Nom (4 %) »]}.
+        Home Assistant tient le seuil et dit « faible » ; une valeur illisible n'est jamais comptée comme faible."""
+        groupes: dict[str, list[tuple[float, str]]] = {}
+        for b in (brut if isinstance(brut, list) else [])[:100]:
+            if not isinstance(b, dict) or b.get("faible") not in (True, "on", "true", "True"):
+                continue
+            nom, groupe = str(b.get("nom") or "").strip()[:60], str(b.get("groupe") or "").strip()[:60] or "Appareils"
+            try:
+                p = float(b.get("pourcentage"))
+            except (TypeError, ValueError):
+                continue
+            if nom and math.isfinite(p):
+                groupes.setdefault(groupe, []).append((p, f"{nom} ({round(p)} %)"))
+        return [{"groupe": g, "appareils": [t for _, t in sorted(x)]} for g, x in sorted(groupes.items())]
 
     def _silence_ha(self) -> None:
         if not self.ha_attendu:
@@ -469,6 +486,8 @@ class Veille:
         a_faire = [{"cle": "maj:" + cle(m["machine"]), "sorte": "systeme", "famille": "",
                     "phrase": f"Mise à jour du système disponible pour {m['machine']}" + (f" ({m['version']})" if m["version"] else "")}
                    for m in self.machines["mises_a_jour"]]
+        a_faire += [{"cle": "batterie:" + cle(b["groupe"]), "sorte": "batterie", "famille": "",
+                     "phrase": f"{b['groupe']} à recharger : {', '.join(b['appareils'])}"} for b in self.machines["batteries"]]
         pannes = sorted(self.pannes.values(), key=lambda p: p["ouverte_le"])
         touchees = {p["famille"] for p in pannes if p["famille"]}
         for fam in familles:                       # une machine, un volume ou Home Assistant en panne colore sa famille

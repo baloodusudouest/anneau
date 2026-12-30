@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.30.0 — 30 décembre 2026 (batteries à recharger)
+
+**Demande du propriétaire** (30/12/2026) : voir dans l'Anneau les cadres PicPak à recharger.
+
+- L'envoi horaire de Home Assistant (`POST /api/ha/etat`) accepte `batteries` : `{nom, groupe, pourcentage, faible}`. Home Assistant tient le seuil.
+- « À faire quand tu veux » : une ligne par groupe, la plus vide d'abord (« Cadres PicPak à recharger : Ami porte (0 %) »). Ce n'est pas une panne : l'accueil reste « Tout va bien », rien ne repart vers l'iPhone.
+- Un envoi sans `batteries` (ancien package) marche comme avant.
+
+### Jamais essayé sur la vraie installation
+
+- L'envoi du vrai Home Assistant. Après un redémarrage de l'Anneau, la ligne revient au prochain envoi (une heure au plus).
+
 ## 0.29.0 — 30 décembre 2026 (firmware des cadres PicPak)
 
 **Demande du propriétaire** (30/12/2026) : l'Anneau dit quand un firmware est à installer sur les cadres PicPak.
